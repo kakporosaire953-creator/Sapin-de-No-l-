@@ -208,6 +208,7 @@ export class Experience {
     const gar = createGarlands(tree, q);
     this.treeGroup.add(gar.group);
     this.core = gar.core;
+    await step(0.74, "Branchement des guirlandes");
     const particles = createParticles(tree, q);
     this.uSnow = particles.uSnow;
     this.treeGroup.add(particles.group);
@@ -215,31 +216,65 @@ export class Experience {
     await step(0.8, "Installation du décor");
     this.star = createStar();
     this.scene.add(this.star.root, this.star.glow);
+    await step(0.84, "Installation du décor");
     this.holo = createHolograms(atlas, code, q);
     this.scene.add(this.holo.group);
     this.env = createEnvironment(q);
     this.scene.add(this.env.group);
-    this.celestial = createCelestial(q, this.reduced);
-    this.scene.add(this.celestial.group);
-    this.santa = createSanta3D();
-    this.scene.add(this.santa.group);
-    this.sleigh = createSleigh(q, this.reduced);
-    this.scene.add(this.sleigh.group);
-    // Le Secret Garden est créé à la demande, lors de sa première ouverture
-    // (ensureGarden) : son coût ne ralentit pas le chargement du site pour
-    // les visiteurs qui n'y entrent jamais.
+    // Les anges, le Père Noël permanent et le traîneau ne sont pas sur le
+    // chemin critique : ils sont créés juste après le chargement, pendant
+    // l'ouverture du rideau (voir plus bas), au lieu de retarder le « Prêt ».
+    // Le Secret Garden, lui, reste créé à la demande (ensureGarden).
 
     this.setupPost();
     this.resize();
     await step(0.9, "Dernières retouches");
-    // Compilation anticipée : aucun à-coup lors de la première apparition d'un matériau
+    // Compilation anticipée : aucun à-coup lors de la première apparition d'un matériau.
+    // L'attente est bornée : si quelques programmes traînent, le site démarre
+    // quand même et la compilation se termine en arrière-plan.
     try {
-      await this.renderer.compileAsync(this.scene, this.camera);
+      const compiling = this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+      let guard: number | undefined;
+      await Promise.race([
+        compiling,
+        new Promise((r) => {
+          guard = window.setTimeout(r, 2000);
+        }),
+      ]);
+      if (guard !== undefined) window.clearTimeout(guard);
     } catch {
       /* la compilation se fera à la volée */
     }
     this.tick(0, 16);
     progress(1, "Prêt");
+    // Décor différé : créé aux moments creux, bien avant d'être visible ou
+    // entendu (les anges sonnent au lever de rideau, le Père Noël permanent
+    // entre à la fin de l'ouverture, le traîneau passe ensuite). Tous les
+    // accès publics tolèrent leur absence ("?.", gardes) pendant ce laps.
+    const deferredDecor: (() => void)[] = [
+      () => {
+        this.celestial = createCelestial(q, this.reduced);
+        this.scene.add(this.celestial.group);
+      },
+      () => {
+        this.santa = createSanta3D();
+        this.scene.add(this.santa.group);
+      },
+      () => {
+        this.sleigh = createSleigh(q, this.reduced);
+        this.scene.add(this.sleigh.group);
+      },
+    ];
+    deferredDecor.forEach((create, i) => {
+      const run = () => {
+        if (!this.disposed) create();
+      };
+      // Les anges sont urgents (leur fanfare sonne au lever de rideau, qui
+      // peut arriver très vite en mode mouvements réduits) : création à la
+      // tâche suivante. Les deux autres attendent un moment creux.
+      if (i === 0 || !Reflect.has(window, "requestIdleCallback")) window.setTimeout(run, 0);
+      else window.requestIdleCallback(run, { timeout: this.reduced ? 200 : 1000 });
+    });
   }
 
   private setupPost() {
