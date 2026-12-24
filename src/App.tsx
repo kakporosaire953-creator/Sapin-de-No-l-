@@ -9,14 +9,46 @@ import { Fallback } from "./components/Fallback";
 import { SantaIcon } from "./components/SantaIcon";
 import { GrandReveal } from "./components/GrandReveal";
 import { AetherMusic } from "./three/music";
+import { GiftCard } from "./components/GiftCard";
+import { Realms } from "./components/Realms";
+import type { RealmId } from "./three/state";
 import sparkleImage from "./assets/sparkle-baubles.jfif";
 
 export default function App() {
   const [supported, setSupported] = useState(webglAvailable);
-  return supported ? <Aether onLost={() => setSupported(false)} /> : <Fallback />;
+  const [giftOpen, setGiftOpen] = useState(false);
+  const giftApi = useRef<{ open: () => void; release: () => void } | null>(null);
+  const closeGift = () => {
+    giftApi.current?.release();
+    setGiftOpen(false);
+  };
+  return (
+    <>
+      {supported ? (
+        <Aether
+          onLost={() => setSupported(false)}
+          onGift={() => setGiftOpen(true)}
+          onRegisterGift={(api) => {
+            giftApi.current = api;
+          }}
+        />
+      ) : (
+        <Fallback onGift={() => setGiftOpen(true)} />
+      )}
+      <GiftCard open={giftOpen} onClose={closeGift} onOpen3D={() => giftApi.current?.open()} onCloseKeepCamera={() => setGiftOpen(false)} />
+    </>
+  );
 }
 
-function Aether({ onLost }: { onLost: () => void }) {
+function Aether({
+  onLost,
+  onGift,
+  onRegisterGift,
+}: {
+  onLost: () => void;
+  onGift: () => void;
+  onRegisterGift: (api: { open: () => void; release: () => void }) => void;
+}) {
   const stage = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLElement>(null);
@@ -38,6 +70,7 @@ function Aether({ onLost }: { onLost: () => void }) {
   const [celestialMuted, setCelestialMuted] = useState(false);
   const [revealKey, setRevealKey] = useState(0);
   const [showWelcome, setShowWelcome] = useState(false);
+  const [realm, setRealm] = useState<RealmId>("nuit");
   const burstTimer = useRef<number | null>(null);
   const welcomeTimer = useRef<number | null>(null);
 
@@ -224,7 +257,21 @@ function Aether({ onLost }: { onLost: () => void }) {
     xp.current?.setSantaVisible(true);
     if (burstTimer.current) window.clearTimeout(burstTimer.current);
     burstTimer.current = window.setTimeout(() => xp.current?.burstCelestial(), 1200);
+    // Le traîneau passe une première fois, quelques instants après le lever de rideau
+    window.setTimeout(() => xp.current?.playSleigh(), 9000);
   }, []);
+
+  const handleRealm = (id: RealmId) => {
+    setRealm(id);
+    xp.current?.setRealm(id);
+  };
+
+  useEffect(() => {
+    onRegisterGift({
+      open: () => xp.current?.openGiftWorld(),
+      release: () => xp.current?.releaseGift(),
+    });
+  }, [onRegisterGift]);
 
   const replayReveal = () => {
     if (burstTimer.current) window.clearTimeout(burstTimer.current);
@@ -247,9 +294,27 @@ function Aether({ onLost }: { onLost: () => void }) {
       <div ref={stage} className={`stage fixed inset-x-0 top-0 ${hovered ? "cursor-pointer" : ""}`} />
       <div ref={scroller} aria-hidden className="scroll-length" />
 
-      <Story root={root} ready={ready} dimmed={!!selected} onFamily={openFamily} onExplore={() => go(61)} onRestart={() => go(0)} />
+      <Story root={root} ready={ready} dimmed={!!selected} onFamily={openFamily} onExplore={() => go(61)} onRestart={() => go(0)} onGift={onGift} />
 
       <GrandReveal key={revealKey} ready={ready} onDone={handleRevealDone} onOpeningSound={handleOpeningSound} />
+
+      {ready && !selected && <Realms value={realm} onChange={handleRealm} />}
+
+      <button
+        type="button"
+        data-ui
+        onClick={onGift}
+        aria-label="Mon cadeau"
+        title="Mon cadeau — pour chaque visiteur"
+        className={`btn-glass fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1.1rem,env(safe-area-inset-bottom))] z-[35] transition-opacity duration-300 ${selected ? "pointer-events-none opacity-0" : "opacity-100"}`}
+      >
+        <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <rect x="3" y="8" width="14" height="9.5" rx="1.4" />
+          <path d="M2.6 8h14.8M10 8v9.5" />
+          <path d="M10 8C8.2 8 5.4 7.3 5.4 5.2c0-1.5 1.4-2.3 2.6-1.7C9.3 4.1 10 6 10 8zm0 0c1.8 0 4.6-.7 4.6-2.8 0-1.5-1.4-2.3-2.6-1.7C10.7 4.1 10 6 10 8z" />
+        </svg>
+        Mon cadeau
+      </button>
 
       <header
         className={`pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-[max(1.25rem,env(safe-area-inset-left))] py-4 pt-[max(1rem,env(safe-area-inset-top))] transition-opacity duration-700 md:px-10 md:py-7 ${ready ? "opacity-100" : "opacity-0"}`}
@@ -301,6 +366,21 @@ function Aether({ onLost }: { onLost: () => void }) {
       <div
         className={`fixed top-[4.7rem] right-4 z-20 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-2 transition-opacity duration-700 md:top-[6.4rem] md:right-10 ${ready && !selected ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
+        <button
+          type="button"
+          data-ui
+          onClick={() => xp.current?.playSleigh()}
+          className="btn-glass btn-round pointer-events-auto"
+          aria-label="Revoir le passage du traîneau"
+          title="Revoir le passage du traîneau du Père Noël"
+        >
+          <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M2 16.4c5.2 1.2 11 1 15.8-1.4" />
+            <path d="M4.6 15.4v-4c0-1.1 2.4-1.9 5-1.6l2 2.6H6.4" />
+            <path d="M11.6 12.4l1.7-2.6c.8-1.2 1.9-2 3.2-2.3M15.6 8.6l1.8-1.4M16.5 7.4l.4-2M13.6 7.2c-.7-1.2-1.8-1.9-3.2-2.1" />
+            <circle cx="17.4" cy="5.2" r="0.9" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
         <button
           type="button"
           data-ui

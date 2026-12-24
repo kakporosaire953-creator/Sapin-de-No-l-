@@ -571,6 +571,20 @@ button {
   .startup-motion { animation: none; }
 }
 
+/* Halo du coffret qui s'ouvre */
+.gift-opening { animation: giftHalo 1s ease-out both; }
+.gift-lid { transition: transform 1s cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: left center; }
+.gift-lid-open { transform: translateY(-90%) rotate(-9deg); }
+@keyframes giftHalo {
+  0% { filter: brightness(1); }
+  40% { filter: brightness(1.4) saturate(1.25); }
+  100% { filter: brightness(1.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gift-opening { animation: none; }
+  .gift-lid { transition: none; }
+}
+
 /* ---------- Chargement ---------- */
 .load-pct {
   font-family: var(--font-display);

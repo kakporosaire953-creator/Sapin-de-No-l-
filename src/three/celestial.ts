@@ -485,6 +485,7 @@ export interface CelestialHandle {
     look: THREE.Vector3,
     aspect: number,
     focus: number,
+    realm?: { nuit: number; jardin: number; ciel: number; merveilles: number },
   ) => void;
   burst: () => void;
   fanfare: () => void;
@@ -646,7 +647,7 @@ export function createCelestial(quality: Quality, reduced: boolean): CelestialHa
 
   /* ---- Nuages célestes ---- */
   const cloudTex = cloudTexture();
-  const clouds: { spr: THREE.Sprite; ang: number; rad: number; y: number; speed: number }[] = [];
+  const clouds: { spr: THREE.Sprite; ang: number; rad: number; y: number; speed: number; baseOp: number }[] = [];
   for (let i = 0; i < 12; i++) {
     const mat = new THREE.SpriteMaterial({
       map: cloudTex,
@@ -664,7 +665,7 @@ export function createCelestial(quality: Quality, reduced: boolean): CelestialHa
     spr.scale.set(19 + rand() * 15, 6.5 + rand() * 4.5, 1);
     spr.renderOrder = -6;
     group.add(spr);
-    clouds.push({ spr, ang, rad, y, speed: 0.0022 + rand() * 0.003 });
+    clouds.push({ spr, ang, rad, y, speed: 0.0022 + rand() * 0.003, baseOp: (spr.material as THREE.SpriteMaterial).opacity });
   }
 
   /* ---- Anneaux de lumière au sol ---- */
@@ -878,11 +879,11 @@ export function createCelestial(quality: Quality, reduced: boolean): CelestialHa
     emitSparks(tmpV, w.dir, [2.1, 1.5, 0.65], 10, 2.2);
   }
 
-  function updateGarden(time: number) {
+  function updateGarden(time: number, jardin = 0) {
     const swayAmp = reduced ? 0.02 : 0.05;
     for (let i = 0; i < flowers.length; i++) {
       const f = flowers[i];
-      const grown = Math.max(f.base, smooth(f.threshold, f.threshold + 0.24, level));
+      const grown = Math.max(f.base, smooth(f.threshold, f.threshold + 0.24, level + jardin * 0.85));
       const g = grown <= 0.001 ? 0.0001 : grown;
       const bend = Math.sin(time * 1.25 + f.phase) * swayAmp * grown;
       const topX = f.x + bend * f.h * g;
@@ -970,8 +971,11 @@ export function createCelestial(quality: Quality, reduced: boolean): CelestialHa
     pGeo.attributes.color.needsUpdate = true;
   }
 
-  function update(dt: number, time: number, targetLevel: number, camera: THREE.Camera, look: THREE.Vector3, aspect: number, focus: number) {
+  function update(dt: number, time: number, targetLevel: number, camera: THREE.Camera, look: THREE.Vector3, aspect: number, focus: number, realm?: { nuit: number; jardin: number; ciel: number; merveilles: number }) {
     level = damp(level, targetLevel, 3.2, Math.max(dt, 0.001));
+    const jw = realm?.jardin ?? 0;
+    const cw = realm?.ciel ?? 0;
+    const mw = realm?.merveilles ?? 0;
     const cam = camera as THREE.PerspectiveCamera;
     cam.updateMatrixWorld();
     const e = cam.matrixWorld.elements;
@@ -1067,7 +1071,7 @@ export function createCelestial(quality: Quality, reduced: boolean): CelestialHa
       (w.halo.material as THREE.SpriteMaterial).opacity = (1 - k) * 0.5;
     }
 
-    updateGarden(time);
+    updateGarden(time, jw);
 
     // Dérive des pétales et de la poussière d'or
     const driftPosAttr = driftGeo.attributes.position as THREE.BufferAttribute;
@@ -1077,15 +1081,16 @@ export function createCelestial(quality: Quality, reduced: boolean): CelestialHa
       const petal = driftKind[i] === 1;
       driftPos[i3] += Math.sin(time * 0.5 + ph) * dt * (petal ? 0.22 : 0.12);
       driftPos[i3 + 2] += Math.cos(time * 0.42 + ph) * dt * 0.18;
-      driftPos[i3 + 1] += dt * (petal ? 0.16 + level * 0.3 : 0.08 + level * 0.14) * (reduced ? 0.4 : 1);
+      driftPos[i3 + 1] += dt * (petal ? 0.16 + level * 0.3 + jw * 0.35 : 0.08 + level * 0.14) * (reduced ? 0.4 : 1);
       if (driftPos[i3 + 1] > (petal ? 4.6 : 9.5)) driftPos[i3 + 1] = 0.25;
     }
     driftPosAttr.needsUpdate = true;
-    driftMat.opacity = 0.32 + level * 0.5 * focusFade;
+    driftMat.opacity = Math.min(0.95, 0.32 + level * 0.5 * focusFade + jw * 0.18);
 
     // Nuages à la dérive lente
     for (const cl of clouds) {
-      cl.ang += dt * cl.speed;
+      cl.ang += dt * cl.speed * (1 + cw * 0.6);
+      (cl.spr.material as THREE.SpriteMaterial).opacity = Math.min(0.78, cl.baseOp + cw * 0.34 + level * 0.06);
       cl.spr.position.set(Math.cos(cl.ang) * cl.rad, cl.y, Math.sin(cl.ang) * cl.rad);
     }
 
@@ -1098,11 +1103,11 @@ export function createCelestial(quality: Quality, reduced: boolean): CelestialHa
     heartLight.intensity = level * 95 * (0.94 + 0.06 * Math.sin(time * 2.2));
 
     // Feux d'artifice automatiques quand le paradis est éveillé
-    if (level > 0.6 && !reduced && focusFade > 0.4) {
+    if ((level > 0.6 || mw > 0.4) && !reduced && focusFade > 0.25) {
       autoTimer -= dt;
       if (autoTimer <= 0) {
         burst();
-        autoTimer = 2.6 - level * 1.5 + rand() * 1.6;
+        autoTimer = Math.max(0.9, 2.6 - level * 1.5 - mw * 1.4 + rand() * 1.6);
       }
     }
 

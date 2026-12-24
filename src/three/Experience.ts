@@ -13,6 +13,7 @@ import {
 import { U } from "./builder";
 import { createCelestial, type CelestialHandle } from "./celestial";
 import { createSanta3D, type SantaHandle } from "./santa";
+import { createSleigh, type SleighHandle } from "./sleigh";
 import { createEnvironment, createEnvironmentMap, E } from "./environment";
 import { createFoliage } from "./foliage";
 import { createGarlands, G } from "./garlands";
@@ -21,7 +22,7 @@ import { createOrnaments, uReveals, type Ornament } from "./ornaments";
 import { createParticles, P } from "./particles";
 import type { Quality } from "./quality";
 import { createStar } from "./star";
-import { DIM, story } from "./state";
+import { DIM, story, REALM_PRESETS, type RealmId, type RealmWeights } from "./state";
 import { createAtlas, createCodeTexture, createCoversTexture, createMangaTexture } from "./textures";
 import { clamp, growTree, lerp, smooth } from "./tree";
 import type { Family } from "../story/content";
@@ -69,6 +70,16 @@ export class Experience {
   private envTarget: THREE.WebGLRenderTarget | null = null;
   private celestial!: CelestialHandle;
   private santa!: SantaHandle;
+  private sleigh!: SleighHandle;
+  private realmWeights: RealmWeights = { nuit: 1, jardin: 0, ciel: 0, merveilles: 0 };
+  private sleighProgress = 0;
+  private giftFocused = false;
+  private giftDelay: gsap.core.Tween | null = null;
+  private giftRelease: gsap.core.Tween | null = null;
+  private lastSleighAt = -1e9;
+  private fogJardin = new THREE.Color(0x120d08);
+  private fogCiel = new THREE.Color(0x24344c);
+  private fogMerveilles = new THREE.Color(0x05030d);
   private manualAwaken: number | null = null;
   private awakenTween: gsap.core.Timeline | null = null;
 
@@ -180,6 +191,8 @@ export class Experience {
     this.scene.add(this.celestial.group);
     this.santa = createSanta3D();
     this.scene.add(this.santa.group);
+    this.sleigh = createSleigh(q, this.reduced);
+    this.scene.add(this.sleigh.group);
 
     this.setupPost();
     this.resize();
@@ -369,11 +382,87 @@ export class Experience {
   }
 
   release() {
-    if (!this.selected) return;
+    if (!this.selected && !this.giftFocused) return;
     this.selected = null;
+    this.giftFocused = false;
     gsap.killTweensOf(this.focus);
     gsap.to(this.focus, { amt: 0, lift: 0, duration: this.reduced ? 0.01 : 1.3, ease: "power2.inOut" });
     this.hooks.onSelect?.(null);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Les quatre saisons de la magie : fondu d'atmosphère, sans rechargement */
+  /* ------------------------------------------------------------------ */
+  setRealm(id: RealmId) {
+    const preset = REALM_PRESETS[id];
+    gsap.to(this.realmWeights, {
+      ...preset,
+      duration: this.reduced ? 0.01 : 1.9,
+      ease: "sine.inOut",
+      overwrite: true,
+    });
+    // La Nuit des merveilles appelle le traîneau, sans le répéter sans cesse
+    if (id === "merveilles" && performance.now() - this.lastSleighAt > 25_000) this.playSleigh();
+  }
+
+  /** Le passage du traîneau derrière le sapin : livré une fois, rejouable à la demande. */
+  playSleigh(): boolean {
+    if (!this.sleigh) return false;
+    const az = Math.atan2(this.camera.position.z, this.camera.position.x);
+    const ok = this.sleigh.play(az, () => {
+      this.lastSleighAt = performance.now();
+    });
+    if (ok) this.lastSleighAt = performance.now();
+    return ok;
+  }
+
+  /** Rapprochement cinématographique vers le coffret du visiteur. */
+  focusGift() {
+    this.giftRelease?.kill();
+    this.giftRelease = null;
+    if (this.selected) {
+      this.selected = null;
+      this.hooks.onSelect?.(null);
+    }
+    this.giftFocused = true;
+    this.sleigh?.ensureGiftPlaced();
+    const c = this._pickC.set(1.7, 0.78, 3.55);
+    const portrait = this.w / this.h < 0.9;
+    const az = Math.atan2(c.z, c.x);
+    const r = Math.hypot(c.x, c.z) + 0.85 * (portrait ? 10.2 : 7.4) + 0.55;
+    if (this.focus.amt < 0.02) {
+      this.fp.az = story.az;
+      this.fp.look.copy(this.look);
+      this.fp.r = Math.max(r, Math.min(story.dist, 11));
+      this.fp.y = story.camY;
+      this.fp.sx = story.shiftX;
+      this.fp.sy = 0;
+    }
+    const target = this.fp.az + wrap(az - this.fp.az);
+    const dur = this.reduced ? 0.01 : 1.8;
+    gsap.killTweensOf([this.focus, this.fp, this.fp.look]);
+    gsap.to(this.focus, { amt: 1, duration: dur * 0.8, ease: "power2.inOut" });
+    gsap.to(this.fp, { az: target, r, y: c.y + 0.55, sx: portrait ? 0 : -0.1, sy: portrait ? 0 : 0.12, duration: dur, ease: "power2.inOut" });
+    gsap.to(this.fp.look, { x: c.x, y: c.y, z: c.z, duration: dur, ease: "power2.inOut" });
+  }
+
+  /** La caméra se rapproche, puis le coffret s'ouvre dans la scène. */
+  openGiftWorld() {
+    this.focusGift();
+    this.giftDelay?.kill();
+    this.giftDelay = gsap.delayedCall(this.reduced ? 0.05 : 0.9, () => this.sleigh?.openGift());
+    // Après la révélation, la caméra revient en douceur au récit
+    this.giftRelease = gsap.delayedCall(this.reduced ? 0.4 : 5.4, () => {
+      if (this.giftFocused && !this.selected) this.releaseGift();
+    });
+  }
+
+  releaseGift() {
+    this.giftDelay?.kill();
+    this.giftDelay = null;
+    this.giftRelease?.kill();
+    this.giftRelease = null;
+    this.release();
   }
 
   /* ------------------------------------------------------------------ */
@@ -464,12 +553,13 @@ export class Experience {
     this.time += dt * (this.reduced ? 0.3 : 1);
     const s = story;
     const t = this.time;
+    const rw = this.realmWeights;
 
     // Uniforms partagés
     U.uTime.value = t;
     U.uForm.value = s.form;
     U.uFormMode.value = s.formMode;
-    U.uLights.value = s.lights * (0.93 + 0.07 * Math.sin(t * 0.9)); // respiration
+    U.uLights.value = s.lights * (0.93 + 0.07 * Math.sin(t * 0.9)) * (1 + rw.merveilles * 0.65 + rw.jardin * 0.15); // respiration
     U.uPulse.value = s.pulse;
     U.uStar.value = s.star;
     U.uBurst.value.w = Math.min(20, U.uBurst.value.w + dt);
@@ -485,9 +575,9 @@ export class Experience {
     H.uHolo.value = s.holo;
     H.uFrag.value = s.fragments;
     H.uSpeed.value = this.reduced ? 0 : s.speed;
-    E.uSky.value = s.sky;
+    E.uSky.value = s.sky * (rw.nuit + rw.jardin * 0.55 + rw.ciel * 1.55 + rw.merveilles * 1.15);
     E.uAmb.value = s.ambient;
-    this.uSnow.value = 0.25 + 0.75 * s.ambient;
+    this.uSnow.value = (0.25 + 0.75 * s.ambient) * (rw.nuit + rw.jardin * 0.12 + rw.ciel * 0.4 + rw.merveilles * 0.8);
 
     // Rotation de l'arbre par le visiteur ; elle s'efface avant la dispersion
     if (!this.dragging && !this.selected) {
@@ -525,6 +615,14 @@ export class Experience {
     L.rimBlue.intensity = 1.0 * s.key + 0.25 * s.ambient;
     L.rimViolet.intensity = 0.6 * s.key;
     L.fill.intensity = 0.32 * s.ambient;
+    // Teinte de l'atmosphère selon l'univers choisi (fondu GSAP des poids)
+    L.key.intensity *= rw.nuit + rw.jardin * 1.3 + rw.ciel * 1.45 + rw.merveilles * 1.2;
+    L.fill.intensity *= rw.nuit + rw.jardin * 1.7 + rw.ciel * 1.35 + rw.merveilles;
+    L.rimBlue.intensity *= 1 + rw.ciel * 0.9;
+    L.base.intensity *= 1 + rw.merveilles * 0.6 + rw.jardin * 0.3;
+    const fog = this.scene.fog as THREE.FogExp2;
+    fog.density = 0.0085 * (rw.nuit + rw.jardin * 0.62 + rw.ciel * 1.05 + rw.merveilles * 0.8);
+    fog.color.set(0x04070c).lerp(this.fogJardin, rw.jardin).lerp(this.fogCiel, rw.ciel).lerp(this.fogMerveilles, rw.merveilles);
     L.base.intensity = 5 * s.lights + 3 * s.seed * smooth(3 - s.seedY, 0, 2);
     // Lumières intégrées au feuillage, faisceau de l'étoile et onde du socle
     L.inner.forEach((l, i) => (l.intensity = s.lights * (1.7 + 0.5 * Math.sin(t * 1.3 + i * 2.1))));
@@ -539,7 +637,7 @@ export class Experience {
       core.light.intensity = s.core * (2.6 + Math.sin(t * 2.2) * 0.8);
       (core.glow.material as THREE.SpriteMaterial).opacity = s.core * 0.7;
     }
-    this.scene.environmentIntensity = 0.12 + 0.88 * s.ambient;
+    this.scene.environmentIntensity = (0.12 + 0.88 * s.ambient) * (rw.nuit * 0.92 + rw.jardin * 1.15 + rw.ciel * 1.3 + rw.merveilles * 1.05);
     // L'éclairage accompagne la caméra : l'arbre est aussi beau de dos que de face
     this.rig += wrap(camAz - this.rig) * (1 - Math.exp(-dt * 3));
     const place = (l: THREE.Object3D, a: number, r: number, y: number) => l.position.set(Math.cos(this.rig + a) * r, y, Math.sin(this.rig + a) * r);
@@ -549,8 +647,9 @@ export class Experience {
     this.env.occluder.scale.setScalar(Math.max(0.001, smooth(s.form, 0.3, 1)));
 
     this.updateCamera(dt);
-    this.celestial?.update(dt, t, this.manualAwaken ?? s.celestial, this.camera, this.look, this.w / this.h, this.focus.amt);
+    this.celestial?.update(dt, t, this.manualAwaken ?? s.celestial, this.camera, this.look, this.w / this.h, this.focus.amt, rw);
     this.santa?.update(dt, t, this.camera, this.look, this.w / this.h);
+    this.sleighProgress = this.sleigh?.update(dt, t) ?? 0;
 
     if (this.pickDirty) {
       this.pickDirty = false;
@@ -597,7 +696,7 @@ export class Experience {
     this.parallaxNow.y = damp(this.parallaxNow.y, this.parallax.y * calm, 2.4, dt);
 
     const lift = this.focus.lift * 1.6;
-    const az = s.az + wrap(this.fp.az - s.az) * f + this.parallaxNow.x * 0.05;
+    const az = s.az + wrap(this.fp.az - s.az) * f + this.parallaxNow.x * 0.05 + Math.sin(Math.min(1, this.sleighProgress) * Math.PI) * 0.045;
     const r = lerp(dist, this.fp.r + lift, f);
     const y = lerp(s.camY, this.fp.y, f) + this.parallaxNow.y * 0.22 * (1 - f * 0.8);
     cam.position.set(Math.cos(az) * r, Math.max(0.35, y), Math.sin(az) * r);
@@ -673,6 +772,7 @@ export class Experience {
     this.stop();
     this.resetCelestial();
     this.celestial?.dispose();
+    this.sleigh?.dispose();
     gsap.killTweensOf([this.focus, this.fp, this.fp.look]);
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.scene.traverse((o) => {
