@@ -10,18 +10,61 @@ import { SantaIcon } from "./components/SantaIcon";
 import { GrandReveal } from "./components/GrandReveal";
 import { AetherMusic } from "./three/music";
 import { GiftCard } from "./components/GiftCard";
-import { Realms } from "./components/Realms";
-import type { RealmId } from "./three/state";
+import { SecretGarden } from "./components/SecretGarden";
+import type { GardenClick, GardenPhase } from "./three/garden";
 import sparkleImage from "./assets/sparkle-baubles.jfif";
 
 export default function App() {
   const [supported, setSupported] = useState(webglAvailable);
   const [giftOpen, setGiftOpen] = useState(false);
   const giftApi = useRef<{ open: () => void; release: () => void } | null>(null);
+  const [gardenOpen, setGardenOpen] = useState(false);
+  const [gardenPhase, setGardenPhase] = useState<GardenPhase>("entree");
+  const [gardenHas3D, setGardenHas3D] = useState(false);
+  const gardenApi = useRef<{
+    enter: () => void;
+    phase: (p: GardenPhase) => void;
+    replay: () => void;
+    exit: () => void;
+  } | null>(null);
   const closeGift = () => {
     giftApi.current?.release();
     setGiftOpen(false);
   };
+  const openSecret = () => {
+    closeGift();
+    setGardenPhase("entree");
+    setGardenOpen(true);
+  };
+  const handleGardenEvent = useCallback((e: GardenClick) => {
+    const p: GardenPhase | null = e === "lettre" ? "lettre" : e === "rose" ? "rose" : e === "coeur" ? "coeur" : null;
+    if (p) {
+      setGardenPhase(p);
+      gardenApi.current?.phase(p);
+    }
+  }, []);
+
+  /* Route dédiée du jardin secret : #secret-garden (ou #jardin-secret) */
+  useEffect(() => {
+    const check = () => {
+      if (location.hash === "#secret-garden" || location.hash === "#jardin-secret") {
+        setGardenPhase("entree");
+        setGardenOpen(true);
+      }
+    };
+    check();
+    window.addEventListener("hashchange", check);
+    return () => window.removeEventListener("hashchange", check);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("garden-open", gardenOpen);
+  }, [gardenOpen]);
+
+  useEffect(() => {
+    if (gardenOpen) gardenApi.current?.enter();
+  }, [gardenOpen, gardenHas3D]);
+
   return (
     <>
       {supported ? (
@@ -31,11 +74,45 @@ export default function App() {
           onRegisterGift={(api) => {
             giftApi.current = api;
           }}
+          onRegisterGarden={(api) => {
+            gardenApi.current = api;
+            setGardenHas3D(true);
+          }}
+          onGardenEvent={handleGardenEvent}
         />
       ) : (
-        <Fallback onGift={() => setGiftOpen(true)} />
+        <Fallback
+          onGift={() => setGiftOpen(true)}
+          onGarden={() => {
+            setGardenPhase("entree");
+            setGardenOpen(true);
+          }}
+        />
       )}
-      <GiftCard open={giftOpen} onClose={closeGift} onOpen3D={() => giftApi.current?.open()} onCloseKeepCamera={() => setGiftOpen(false)} />
+      <GiftCard
+        open={giftOpen}
+        onClose={closeGift}
+        onOpen3D={() => giftApi.current?.open()}
+        onCloseKeepCamera={() => setGiftOpen(false)}
+        onSecret={openSecret}
+      />
+      <SecretGarden
+        open={gardenOpen}
+        has3D={gardenHas3D}
+        phase={gardenPhase}
+        onPhase={(p) => {
+          setGardenPhase(p);
+          gardenApi.current?.phase(p);
+        }}
+        onReplay={() => {
+          setGardenPhase("entree");
+          gardenApi.current?.replay();
+        }}
+        onClose={() => {
+          gardenApi.current?.exit();
+          setGardenOpen(false);
+        }}
+      />
     </>
   );
 }
@@ -44,10 +121,19 @@ function Aether({
   onLost,
   onGift,
   onRegisterGift,
+  onRegisterGarden,
+  onGardenEvent,
 }: {
   onLost: () => void;
   onGift: () => void;
   onRegisterGift: (api: { open: () => void; release: () => void }) => void;
+  onRegisterGarden: (api: {
+    enter: () => void;
+    phase: (p: GardenPhase) => void;
+    replay: () => void;
+    exit: () => void;
+  }) => void;
+  onGardenEvent: (e: GardenClick) => void;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -70,7 +156,15 @@ function Aether({
   const [celestialMuted, setCelestialMuted] = useState(false);
   const [revealKey, setRevealKey] = useState(0);
   const [showWelcome, setShowWelcome] = useState(false);
-  const [realm, setRealm] = useState<RealmId>("nuit");
+  const [dayMode, setDayMode] = useState(() => {
+    try {
+      return localStorage.getItem("aether.jour") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const wasMusicRef = useRef(false);
+  const appliedDayRef = useRef(false);
   const burstTimer = useRef<number | null>(null);
   const welcomeTimer = useRef<number | null>(null);
 
@@ -99,6 +193,7 @@ function Aether({
         onHover: (o) => setHovered(o?.family ?? null),
         onSelect: (o) => setSelected(o?.family ?? null),
         onLost,
+        onGardenEvent,
       };
       if ("scrollRestoration" in history) history.scrollRestoration = "manual";
       window.scrollTo(0, 0);
@@ -261,10 +356,47 @@ function Aether({
     window.setTimeout(() => xp.current?.playSleigh(), 9000);
   }, []);
 
-  const handleRealm = (id: RealmId) => {
-    setRealm(id);
-    xp.current?.setRealm(id);
+  const toggleDay = () => {
+    const next = !dayMode;
+    setDayMode(next);
+    appliedDayRef.current = next;
+    try {
+      localStorage.setItem("aether.jour", next ? "1" : "0");
+    } catch {
+      /* le mode reste valable le temps de la visite */
+    }
+    xp.current?.setDay(next);
   };
+
+  useEffect(() => {
+    if (ready && dayMode && !appliedDayRef.current) {
+      appliedDayRef.current = true;
+      xp.current?.setDay(true);
+    }
+  }, [ready, dayMode]);
+
+  useEffect(() => {
+    onRegisterGarden({
+      enter: () => {
+        wasMusicRef.current = musicRef.current?.isPlaying ?? false;
+        if (wasMusicRef.current) {
+          musicRef.current?.stop();
+          setMusicOn(false);
+        }
+        xp.current?.enterGarden();
+      },
+      phase: (p) => xp.current?.gardenPhase(p),
+      replay: () => xp.current?.gardenReplay(),
+      exit: () => {
+        xp.current?.exitGarden();
+        if (wasMusicRef.current) {
+          musicRef.current?.start();
+          setMusicOn(true);
+        }
+        wasMusicRef.current = false;
+      },
+    });
+  }, [onRegisterGarden]);
 
   useEffect(() => {
     onRegisterGift({
@@ -298,15 +430,13 @@ function Aether({
 
       <GrandReveal key={revealKey} ready={ready} onDone={handleRevealDone} onOpeningSound={handleOpeningSound} />
 
-      {ready && !selected && <Realms value={realm} onChange={handleRealm} />}
-
       <button
         type="button"
         data-ui
         onClick={onGift}
         aria-label="Mon cadeau"
         title="Mon cadeau — pour chaque visiteur"
-        className={`btn-glass fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1.1rem,env(safe-area-inset-bottom))] z-[35] transition-opacity duration-300 ${selected ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        className={`btn-glass fixed top-[8.7rem] right-4 z-[35] max-w-[calc(100vw-2rem)] transition-opacity duration-300 md:top-auto md:right-10 md:bottom-[max(1.4rem,env(safe-area-inset-bottom))] ${selected ? "pointer-events-none opacity-0" : "opacity-100"}`}
       >
         <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <rect x="3" y="8" width="14" height="9.5" rx="1.4" />
@@ -366,6 +496,26 @@ function Aether({
       <div
         className={`fixed top-[4.7rem] right-4 z-20 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-2 transition-opacity duration-700 md:top-[6.4rem] md:right-10 ${ready && !selected ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
+        <button
+          type="button"
+          data-ui
+          onClick={toggleDay}
+          className="btn-glass btn-round pointer-events-auto"
+          aria-pressed={dayMode}
+          aria-label={dayMode ? "Passer en mode nuit" : "Passer en mode jour"}
+          title={dayMode ? "Revoir la nuit d'AETHER" : "Voir AETHER en lumière du jour"}
+        >
+          {dayMode ? (
+            <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor" aria-hidden>
+              <path d="M16.8 13.2A7.2 7.2 0 1 1 6.8 3.2a5.8 5.8 0 0 0 10 10z" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+              <circle cx="10" cy="10" r="3.4" fill="currentColor" stroke="none" />
+              <path d="M10 2.4v1.8M10 15.8v1.8M2.4 10h1.8M15.8 10h1.8M4.6 4.6l1.3 1.3M14.1 14.1l1.3 1.3M15.4 4.6l-1.3 1.3M5.9 14.1l-1.3 1.3" />
+            </svg>
+          )}
+        </button>
         <button
           type="button"
           data-ui

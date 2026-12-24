@@ -34,7 +34,7 @@ export function Story({ root, ready, dimmed, onFamily, onExplore, onRestart, onG
       <section id="eveil" className="absolute inset-0 flex flex-col items-center text-center" aria-labelledby="t-eveil">
         <div className="hero mt-[15svh] px-5 md:mt-[11svh]">
           <Eyebrow>Séquence 01 : L'éveil</Eyebrow>
-          <h1 id="t-eveil" data-line className="gold-text font-script text-[clamp(5.4rem,20vw,19rem)] leading-[0.95]">
+          <h1 id="t-eveil" data-line className="gold-text max-w-full font-script text-[clamp(4.4rem,20vw,19rem)] leading-[0.95]">
             Aether
           </h1>
           <p data-line className="mt-5 text-[1.12rem] text-ivory/85 md:mt-7 md:text-[1.4rem]">
