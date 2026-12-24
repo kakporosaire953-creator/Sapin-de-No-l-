@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { FAMILIES, type Family } from "../story/content";
+import { SantaIcon } from "./SantaIcon";
 
 interface Props {
   root: RefObject<HTMLElement | null>;
@@ -14,7 +15,12 @@ const side = "chapter chapter-left";
 const title = "font-display text-balance text-ivory text-[clamp(2.3rem,5.2vw,4.9rem)] leading-[1.04]";
 const body = "mt-4 max-w-[34ch] text-[1.06rem] leading-relaxed text-ivory/85 md:mt-6 md:text-[1.2rem]";
 
-const Eyebrow = ({ children }: { children: string }) => <span data-line className="eyebrow">{children}</span>;
+const Eyebrow = ({ children }: { children: string }) => (
+  <span data-line className="eyebrow">
+    <SantaIcon className="h-[22px] w-[22px] shrink-0" />
+    {children}
+  </span>
+);
 
 /** Textes du récit. Leur apparition est pilotée par la timeline GSAP (voir story/timeline.ts). */
 export function Story({ root, ready, dimmed, onFamily, onExplore, onRestart }: Props) {
@@ -31,12 +37,15 @@ export function Story({ root, ready, dimmed, onFamily, onExplore, onRestart }: P
             AETHER
           </h1>
           <p data-line className="mt-5 text-[1.12rem] text-ivory/85 md:mt-7 md:text-[1.4rem]">
-            Le sapin de Noël numérique <span aria-hidden className="text-ember">✦</span> La magie prend vie
+            Le sapin de Noël numérique{" "}
+            <SantaIcon className="mx-1 inline-block h-5 w-5 -translate-y-0.5 align-middle" /> La magie prend vie
           </p>
         </div>
         <p data-line className="absolute inset-x-0 bottom-[3svh] flex flex-col items-center gap-3 px-6 text-[1rem] text-ivory/80">
           Faites défiler pour le réveiller
-          <span aria-hidden className="scroll-thread" />
+          <span aria-hidden className="santa-bob">
+            <SantaIcon className="h-7 w-7" />
+          </span>
         </p>
       </section>
 
@@ -83,7 +92,7 @@ export function Story({ root, ready, dimmed, onFamily, onExplore, onRestart }: P
       <section id="immersion" className={side} aria-labelledby="t-imm">
         <Eyebrow>Séquence 06 : De tout près</Eyebrow>
         <h2 id="t-imm" data-line className={title}>
-          Approchez-vous
+          À portée de main
         </h2>
         <p data-line className={body}>Touchez un ornement pour découvrir son univers, ou faites glisser l'arbre pour le tourner.</p>
         <ul data-line className="chips mt-5 md:mt-8" aria-label="Collection d'ornements">

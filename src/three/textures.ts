@@ -413,7 +413,7 @@ export const CODE_LINES = [
   "npm run décembre",
   "while (nuit) briller();",
   "let étoile = new Vœu();",
-  "return minuit ? ✦ : ☾;",
+  "return minuit ? ☃ : ☾;",
   "export default Fête;",
   "import { givre } from ciel",
   "// ici, on y croit",
