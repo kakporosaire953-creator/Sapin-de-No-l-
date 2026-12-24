@@ -7,7 +7,9 @@ import { Story } from "./components/Story";
 import { OrnamentWindow } from "./components/OrnamentWindow";
 import { Fallback } from "./components/Fallback";
 import { SantaIcon } from "./components/SantaIcon";
+import { GrandReveal } from "./components/GrandReveal";
 import { AetherMusic } from "./three/music";
+import startupImage from "./assets/merry-christmas-startup.jfif";
 
 export default function App() {
   const [supported, setSupported] = useState(webglAvailable);
@@ -30,6 +32,12 @@ function Aether({ onLost }: { onLost: () => void }) {
   const [selected, setSelected] = useState<Family | null>(null);
   const [hovered, setHovered] = useState<Family | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [celestialPhase, setCelestialPhase] = useState<"pret" | "en cours" | "terminé">("pret");
+  const [celestialMuted, setCelestialMuted] = useState(false);
+  const [revealKey, setRevealKey] = useState(0);
+  const [showWelcome, setShowWelcome] = useState(false);
+  const burstTimer = useRef<number | null>(null);
+  const welcomeTimer = useRef<number | null>(null);
 
   /* Scène : créée une fois, hors de l'arbre React */
   useEffect(() => {
@@ -79,6 +87,8 @@ function Aether({ onLost }: { onLost: () => void }) {
     return () => {
       dead = true;
       window.clearTimeout(boot);
+      if (burstTimer.current) window.clearTimeout(burstTimer.current);
+      if (welcomeTimer.current) window.clearTimeout(welcomeTimer.current);
       detach();
       tale.current?.kill();
       musicRef.current?.dispose();
@@ -112,6 +122,8 @@ function Aether({ onLost }: { onLost: () => void }) {
   const go = useCallback((t: number) => {
     stopAuto.current?.();
     xp.current?.release();
+    xp.current?.resetCelestial();
+    setCelestialPhase("pret");
     tale.current?.scrollTo(t);
   }, []);
   /* Lecture automatique : le récit se déroule seul, la musique démarre avec lui. */
@@ -133,12 +145,51 @@ function Aether({ onLost }: { onLost: () => void }) {
       }) ?? null;
   };
 
+  /* Le Réveil Céleste : un clic lance la fanfare, un deuxième ne relance rien pendant la séquence. */
+  const wakeParadise = () => {
+    if (celestialPhase === "en cours") return;
+    setCelestialPhase("en cours");
+    const ok = xp.current?.playCelestial(() => setCelestialPhase("terminé"));
+    if (!ok) setCelestialPhase("pret");
+  };
+  const toggleCelestialMute = () => {
+    const next = !celestialMuted;
+    setCelestialMuted(next);
+    xp.current?.setCelestialMuted(next);
+  };
+
+  /* Fin de l'ouverture théâtrale : le Père Noël prend sa place dans la scène,
+     puis une première fusée salue discrètement son arrivée. */
+  const handleRevealDone = useCallback(() => {
+    xp.current?.setSantaVisible(true);
+    if (burstTimer.current) window.clearTimeout(burstTimer.current);
+    burstTimer.current = window.setTimeout(() => xp.current?.burstCelestial(), 1200);
+  }, []);
+
+  const replayReveal = () => {
+    if (burstTimer.current) window.clearTimeout(burstTimer.current);
+    if (welcomeTimer.current) window.clearTimeout(welcomeTimer.current);
+    xp.current?.setSantaVisible(false);
+    setShowWelcome(false);
+    setRevealKey((n) => n + 1);
+  };
+
+  /* Salutation du Père Noël permanent : un signe de la main et sa bulle. */
+  const sayWelcome = () => {
+    xp.current?.santaWave();
+    setShowWelcome(true);
+    if (welcomeTimer.current) window.clearTimeout(welcomeTimer.current);
+    welcomeTimer.current = window.setTimeout(() => setShowWelcome(false), 3400);
+  };
+
   return (
     <>
       <div ref={stage} className={`stage fixed inset-x-0 top-0 ${hovered ? "cursor-pointer" : ""}`} />
       <div ref={scroller} aria-hidden className="scroll-length" />
 
       <Story root={root} ready={ready} dimmed={!!selected} onFamily={openFamily} onExplore={() => go(61)} onRestart={() => go(0)} />
+
+      <GrandReveal key={revealKey} ready={ready} onDone={handleRevealDone} />
 
       <header
         className={`pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-4 transition-opacity duration-700 md:px-10 md:py-7 ${ready ? "opacity-100" : "opacity-0"}`}
@@ -187,6 +238,78 @@ function Aether({ onLost }: { onLost: () => void }) {
         </button>
       </header>
 
+      <div
+        className={`fixed top-[4.7rem] right-4 z-20 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-2 transition-opacity duration-700 md:top-[6.4rem] md:right-10 ${ready && !selected ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      >
+        <button
+          type="button"
+          data-ui
+          onClick={wakeParadise}
+          disabled={celestialPhase === "en cours"}
+          className="btn-gold pointer-events-auto disabled:cursor-wait disabled:opacity-70"
+          title="Les anges sonnent la fanfare, le jardin fleurit et le ciel s'illumine"
+        >
+          {celestialPhase === "pret"
+            ? "Réveiller le paradis"
+            : celestialPhase === "en cours"
+              ? "Le paradis s'éveille…"
+              : "Rejouer le paradis"}
+        </button>
+        <button
+          type="button"
+          data-ui
+          onClick={replayReveal}
+          className="btn-glass pointer-events-auto"
+          title="Rejouer l'ouverture théâtrale du Père Noël"
+        >
+          <span className="hidden sm:inline">Revoir l'ouverture</span>
+          <span className="sm:hidden">Ouverture</span>
+        </button>
+        <button
+          type="button"
+          data-ui
+          onClick={toggleCelestialMute}
+          className="btn-round pointer-events-auto"
+          aria-pressed={celestialMuted}
+          aria-label={celestialMuted ? "Activer le son de la fanfare céleste" : "Couper le son de la fanfare céleste"}
+          title={celestialMuted ? "Activer la fanfare céleste" : "Couper la fanfare céleste"}
+        >
+          <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M3 8v4h3l5 4V4L6 8H3z" fill="currentColor" stroke="none" />
+            {celestialMuted ? (
+              <path d="M13.5 7.5l5 5m0-5l-5 5" />
+            ) : (
+              <>
+                <path d="M14.5 7.5a3.6 3.6 0 010 5" />
+                <path d="M16.8 5.4a6.4 6.4 0 010 9.2" />
+              </>
+            )}
+          </svg>
+        </button>
+      </div>
+
+      {ready && (
+        <>
+          <button
+            type="button"
+            data-ui
+            onClick={sayWelcome}
+            onMouseEnter={sayWelcome}
+            aria-label="Saluer le Père Noël"
+            title="Saluer le Père Noël"
+            className="santa-hit fixed bottom-0 left-0 z-20 h-[32svh] w-[15vw] min-w-32 max-w-52 cursor-pointer"
+          />
+          <div
+            aria-live="polite"
+            className={`fixed bottom-[33svh] left-5 z-20 transition-all duration-500 ${showWelcome ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}
+          >
+            <span className="inline-block rounded-full bg-night/85 px-4 py-2 text-[0.95rem] text-ivory shadow-lg ring-1 ring-gold/40 backdrop-blur-sm">
+              Bienvenue dans AETHER.
+            </span>
+          </div>
+        </>
+      )}
+
       <nav
         aria-label="Chapitres"
         className={`fixed top-1/2 right-6 z-20 hidden -translate-y-1/2 transition-opacity duration-500 md:block ${ready && !selected ? "opacity-100" : "pointer-events-none opacity-0"}`}
@@ -233,10 +356,15 @@ function Aether({ onLost }: { onLost: () => void }) {
 
       <div
         role="status"
-        className={`fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 bg-night transition-opacity duration-1000 ${ready ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        className={`fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-night py-6 transition-opacity duration-1000 md:gap-6 ${ready ? "pointer-events-none opacity-0" : "opacity-100"}`}
         aria-hidden={ready}
       >
-        <span className="font-display text-[clamp(2.6rem,7vw,4.6rem)] leading-none text-ivory">AETHER</span>
+        <img
+          src={startupImage}
+          alt=""
+          className="h-[min(42svh,460px)] w-auto max-w-[86vw] rounded-[22px] object-contain shadow-[0_24px_70px_rgb(0_0_0/0.55)] ring-1 ring-gold/40 md:h-[min(52svh,520px)]"
+        />
+        <span className="font-display text-[clamp(1.7rem,5vw,2.8rem)] leading-none text-ivory">AETHER</span>
         <span aria-hidden className="santa-load">
           <SantaIcon className="h-11 w-11" />
         </span>
