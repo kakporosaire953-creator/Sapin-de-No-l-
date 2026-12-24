@@ -133,10 +133,14 @@ function Aether({ onLost }: { onLost: () => void }) {
     };
     window.addEventListener("scroll", departMusique, { passive: true, once: true });
     window.addEventListener("pointerdown", reprendreMusique, { passive: true });
+    window.addEventListener("wheel", reprendreMusique, { passive: true });
+    window.addEventListener("touchstart", reprendreMusique, { passive: true });
     window.addEventListener("keydown", reprendreMusique);
     return () => {
       window.removeEventListener("scroll", departMusique);
       window.removeEventListener("pointerdown", reprendreMusique);
+      window.removeEventListener("wheel", reprendreMusique);
+      window.removeEventListener("touchstart", reprendreMusique);
       window.removeEventListener("keydown", reprendreMusique);
     };
   }, []);
@@ -199,6 +203,21 @@ function Aether({ onLost }: { onLost: () => void }) {
     xp.current?.setCelestialMuted(next);
   };
 
+  /* Lever de rideau : applaudissements, trompettes et mélodie des cieux,
+     puis le Gloria ambiant en boucle. Si le navigateur attend encore un
+     geste, tout démarre dès le premier clic ou touche. */
+  const handleOpeningSound = useCallback(() => {
+    try {
+      const musique = musicRef.current ??= new AetherMusic();
+      autoMusicTried.current = true;
+      musique.start();
+      setMusicOn(true);
+      musique.playOpeningCeremony();
+    } catch {
+      /* le rideau s'ouvre en silence plutôt que de se bloquer */
+    }
+  }, []);
+
   /* Fin de l'ouverture théâtrale : le Père Noël prend sa place dans la scène,
      puis une première fusée salue discrètement son arrivée. */
   const handleRevealDone = useCallback(() => {
@@ -230,7 +249,7 @@ function Aether({ onLost }: { onLost: () => void }) {
 
       <Story root={root} ready={ready} dimmed={!!selected} onFamily={openFamily} onExplore={() => go(61)} onRestart={() => go(0)} />
 
-      <GrandReveal key={revealKey} ready={ready} onDone={handleRevealDone} />
+      <GrandReveal key={revealKey} ready={ready} onDone={handleRevealDone} onOpeningSound={handleOpeningSound} />
 
       <header
         className={`pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-[max(1.25rem,env(safe-area-inset-left))] py-4 pt-[max(1rem,env(safe-area-inset-top))] transition-opacity duration-700 md:px-10 md:py-7 ${ready ? "opacity-100" : "opacity-0"}`}

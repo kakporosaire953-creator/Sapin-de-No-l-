@@ -4,10 +4,11 @@ import { prefersReducedMotion } from "../three/quality";
 
 /**
  * Ouverture théâtrale du site.
- * Un grand rideau de velours émeraude, en deux pans plissés à bordure champagne,
- * couvre toute la scène. Le Père Noël, à gauche, tient la corde dorée du
- * mécanisme : au clic sur « Ouvrir le rideau », il se penche, tire, et les pans
- * s'écartent lentement pour révéler l'univers AETHER déjà vivant derrière.
+ * Un grand rideau de velours rouge scintillant, en deux pans plissés à bordure
+ * champagne, couvre toute la scène. Le Père Noël, à gauche, tient la corde
+ * dorée du mécanisme : quand la scène est prête, il se penche, tire, et les
+ * pans s'écartent lentement — applaudissements, trompettes et mélodie des
+ * cieux saluent le lever de rideau, puis le Gloria ambiant prend le relais.
  * À la fin, le Père Noël de l'ouverture se dissout en lumière vers sa place
  * permanente dans la scène 3D, à gauche du sapin.
  */
@@ -15,45 +16,11 @@ import { prefersReducedMotion } from "../three/quality";
 interface Props {
   ready: boolean;
   onDone: () => void;
+  /** Cérémonie sonore du lever de rideau (applaudissements, trompettes, Gloria). */
+  onOpeningSound?: () => void;
 }
 
-/** Petite clochette de Noël, jouée uniquement après le clic d'ouverture. */
-function playBell() {
-  try {
-    const Ctor =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctor();
-    const master = ctx.createGain();
-    master.gain.value = 0.16;
-    master.connect(ctx.destination);
-    const notes: [number, number, number][] = [
-      [1318.5, 0, 0.5],
-      [1760, 0.18, 0.35],
-      [2217.5, 0.36, 0.25],
-    ];
-    for (const [freq, at, peak] of notes) {
-      const t = ctx.currentTime + at;
-      for (const [mult, amp] of [[1, 1], [2.76, 0.4], [5.4, 0.15]] as const) {
-        const o = ctx.createOscillator();
-        o.type = "sine";
-        o.frequency.value = freq * mult;
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(peak * amp, t + 0.012);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-        o.connect(g).connect(master);
-        o.start(t);
-        o.stop(t + 1.8);
-      }
-    }
-    window.setTimeout(() => void ctx.close(), 2600);
-  } catch {
-    /* l'audio est un bonus : le rideau s'ouvre dans tous les cas */
-  }
-}
-
-export function GrandReveal({ ready, onDone }: Props) {
+export function GrandReveal({ ready, onDone, onOpeningSound }: Props) {
   const reduced = useMemo(() => prefersReducedMotion(), []);
   const [phase, setPhase] = useState<"waiting" | "opening" | "done">("waiting");
 
@@ -73,7 +40,6 @@ export function GrandReveal({ ready, onDone }: Props) {
   const tlRef = useRef<gsap.core.Timeline | null>(null);
   const phaseRef = useRef(phase);
   const openRef = useRef<(fromAuto?: boolean) => void>(() => {});
-  const audioUnlockedRef = useRef(false);
 
   const done = phase === "done";
   const k = reduced ? 0.22 : 1; // facteur de durée pour le mode réduit
@@ -87,19 +53,6 @@ export function GrandReveal({ ready, onDone }: Props) {
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
-
-  /* L'audio n'est débloqué qu'après un vrai geste de l'utilisateur */
-  useEffect(() => {
-    const unlock = () => {
-      audioUnlockedRef.current = true;
-    };
-    window.addEventListener("pointerdown", unlock, { once: true });
-    window.addEventListener("keydown", unlock, { once: true });
-    return () => {
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
-    };
-  }, []);
 
   /* Entrée du Père Noël lorsque la scène est prête derrière le rideau,
      puis le rideau s'ouvre tout seul, comme au théâtre. */
@@ -142,12 +95,14 @@ export function GrandReveal({ ready, onDone }: Props) {
     setPhase("done");
   };
 
-  const open = (fromAuto = false) => {
+  const open = (_fromAuto = false) => {
     if (phaseRef.current !== "waiting") return;
     phaseRef.current = "opening";
     setPhase("opening");
-    // La clochette ne sonne que si l'utilisateur a déjà débloqué l'audio par un geste
-    if (!fromAuto || audioUnlockedRef.current) playBell();
+    // Au lever du rideau : applaudissements, trompettes et mélodie des cieux,
+    // puis le Gloria ambiant. Si le navigateur attend encore un geste, la
+    // cérémonie est simplement mise en attente par le moteur musical.
+    onOpeningSound?.();
     gsap.killTweensOf([santaBodyRef.current, headRef.current, armRef.current]);
     tlRef.current?.kill();
     const tl = gsap.timeline({
