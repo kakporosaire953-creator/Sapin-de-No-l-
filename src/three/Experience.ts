@@ -81,9 +81,6 @@ export class Experience {
   private fogDay = new THREE.Color(0x8a7a63);
   private realmWeights: RealmWeights = { nuit: 1, jardin: 0, ciel: 0, merveilles: 0 };
   private sleighProgress = 0;
-  private giftFocused = false;
-  private giftDelay: gsap.core.Tween | null = null;
-  private giftRelease: gsap.core.Tween | null = null;
   private lastSleighAt = -1e9;
   private fogJardin = new THREE.Color(0x120d08);
   private fogCiel = new THREE.Color(0x24344c);
@@ -203,7 +200,7 @@ export class Experience {
     this.scene.add(this.sleigh.group);
     // Le Secret Garden vit dans le même Canvas : seconde scène, même renderer.
     // Sa création est isolée : un échec éventuel ne doit jamais empêcher
-    // la scène principale (sapin, traîneau, cadeau) de fonctionner.
+    // la scène principale (sapin, traîneau) de fonctionner.
     try {
       this.garden = createGarden(q, this.reduced);
     } catch {
@@ -419,9 +416,8 @@ export class Experience {
   }
 
   release() {
-    if (!this.selected && !this.giftFocused) return;
+    if (!this.selected) return;
     this.selected = null;
-    this.giftFocused = false;
     gsap.killTweensOf(this.focus);
     gsap.to(this.focus, { amt: 0, lift: 0, duration: this.reduced ? 0.01 : 1.3, ease: "power2.inOut" });
     this.hooks.onSelect?.(null);
@@ -495,7 +491,7 @@ export class Experience {
       return;
     }
     if (this.gardenMode) return;
-    if (this.selected || this.giftFocused) this.release();
+    if (this.selected) this.release();
     this.setGardenScene(true);
     try {
       this.garden.enter();
@@ -541,55 +537,6 @@ export class Experience {
   /** Jour doré / nuit d'AETHER : fondu d'atmosphère, la scène reste la même. */
   setDay(on: boolean) {
     gsap.to(this.dayWeight, { v: on ? 1 : 0, duration: this.reduced ? 0.01 : 1.6, ease: "sine.inOut", overwrite: true });
-  }
-
-  /** Rapprochement cinématographique vers le coffret du visiteur. */
-  focusGift() {
-    this.giftRelease?.kill();
-    this.giftRelease = null;
-    if (this.selected) {
-      this.selected = null;
-      this.hooks.onSelect?.(null);
-    }
-    this.giftFocused = true;
-    this.sleigh?.ensureGiftPlaced();
-    const c = this._pickC.set(1.7, 0.78, 3.55);
-    const portrait = this.w / this.h < 0.9;
-    const az = Math.atan2(c.z, c.x);
-    const r = Math.hypot(c.x, c.z) + 0.85 * (portrait ? 10.2 : 7.4) + 0.55;
-    if (this.focus.amt < 0.02) {
-      this.fp.az = story.az;
-      this.fp.look.copy(this.look);
-      this.fp.r = Math.max(r, Math.min(story.dist, 11));
-      this.fp.y = story.camY;
-      this.fp.sx = story.shiftX;
-      this.fp.sy = 0;
-    }
-    const target = this.fp.az + wrap(az - this.fp.az);
-    const dur = this.reduced ? 0.01 : 1.8;
-    gsap.killTweensOf([this.focus, this.fp, this.fp.look]);
-    gsap.to(this.focus, { amt: 1, duration: dur * 0.8, ease: "power2.inOut" });
-    gsap.to(this.fp, { az: target, r, y: c.y + 0.55, sx: portrait ? 0 : -0.1, sy: portrait ? 0 : 0.12, duration: dur, ease: "power2.inOut" });
-    gsap.to(this.fp.look, { x: c.x, y: c.y, z: c.z, duration: dur, ease: "power2.inOut" });
-  }
-
-  /** La caméra se rapproche, puis le coffret s'ouvre dans la scène. */
-  openGiftWorld() {
-    this.focusGift();
-    this.giftDelay?.kill();
-    this.giftDelay = gsap.delayedCall(this.reduced ? 0.05 : 0.9, () => this.sleigh?.openGift());
-    // Après la révélation, la caméra revient en douceur au récit
-    this.giftRelease = gsap.delayedCall(this.reduced ? 0.4 : 5.4, () => {
-      if (this.giftFocused && !this.selected) this.releaseGift();
-    });
-  }
-
-  releaseGift() {
-    this.giftDelay?.kill();
-    this.giftDelay = null;
-    this.giftRelease?.kill();
-    this.giftRelease = null;
-    this.release();
   }
 
   /* ------------------------------------------------------------------ */

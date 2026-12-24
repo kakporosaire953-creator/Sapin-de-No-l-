@@ -323,52 +323,6 @@ function pedestal(q: Quality) {
   return g;
 }
 
-function gifts(q: Quality) {
-  const g = new THREE.Group();
-  const defs: [number, number, number, number, string][] = [
-    // azimut, rayon, taille, rotation, couleur
-    [0.55, 3.85, 0.92, 0.3, "#0b5b3e"], [0.86, 4.35, 0.6, -0.5, "#efe2c6"], [1.9, 3.9, 0.78, 0.9, "#12214a"],
-    [2.9, 4.0, 0.95, 0.2, "#efe2c6"], [3.2, 4.6, 0.58, 0.8, "#101418"], [4.3, 3.9, 0.8, -0.3, "#0b5b3e"],
-    [5.35, 3.95, 0.86, 0.5, "#efe2c6"], [5.68, 4.4, 0.62, 1.2, "#0b5b3e"], [-0.2, 4.75, 0.5, 0.4, "#12214a"],
-  ];
-  const paper = new THREE.InstancedMesh(
-    new RoundedBoxGeometry(1, 0.8, 1, 2, 0.03).translate(0, 0.4, 0),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.25, envMapIntensity: 0.9 }),
-    defs.length,
-  );
-  const loops: THREE.BufferGeometry[] = [];
-  for (const s of [-1, 1]) {
-    loops.push(new THREE.TorusGeometry(0.13, 0.03, 8, 22).scale(1.25, 0.8, 1.6).rotateZ(s * 0.5).translate(s * 0.15, 0.9, 0));
-    loops.push(new THREE.TorusGeometry(0.1, 0.026, 8, 22).scale(1.2, 0.8, 1.6).rotateZ(s * 0.6).rotateY(1.4).translate(0, 0.885, s * 0.12));
-  }
-  const ribbonGeo = mergeGeometries([
-    new THREE.BoxGeometry(0.13, 0.816, 1.016).translate(0, 0.4, 0),
-    new THREE.BoxGeometry(1.016, 0.816, 0.13).translate(0, 0.4, 0),
-    new THREE.SphereGeometry(0.055, 12, 8).translate(0, 0.86, 0),
-    ...loops,
-  ])!;
-  const ribbon = new THREE.InstancedMesh(
-    ribbonGeo,
-    new THREE.MeshStandardMaterial({ color: 0xe6b055, metalness: 1, roughness: 0.27, envMapIntensity: 1.25 }),
-    defs.length,
-  );
-  const m = new THREE.Matrix4();
-  const quat = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
-  defs.forEach(([a, r, s, rot, col], i) => {
-    m.compose(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r), quat.setFromAxisAngle(up, rot), new THREE.Vector3(s, s * (0.75 + (i % 3) * 0.2), s));
-    paper.setMatrixAt(i, m);
-    ribbon.setMatrixAt(i, m);
-    paper.setColorAt(i, new THREE.Color(col));
-  });
-  for (const x of [paper, ribbon]) {
-    x.castShadow = x.receiveShadow = q.shadows > 0;
-    x.frustumCulled = false;
-    g.add(reflected(x));
-  }
-  return g;
-}
-
 function forest() {
   const N = 74;
   const geo = new THREE.PlaneGeometry(1, 2);
@@ -500,7 +454,7 @@ export function createEnvironment(q: Quality) {
   const group = new THREE.Group();
   const floor = ground(q);
   const forestMesh = forest();
-  group.add(sky(), floor, forestMesh, pedestal(q), gifts(q), mist(q), beam());
+  group.add(sky(), floor, forestMesh, pedestal(q), mist(q), beam());
 
   // Cône sombre visible seulement dans le reflet : il cache les lumières de l'autre côté de l'arbre
   const occluder = new THREE.Mesh(

@@ -9,15 +9,12 @@ import { Fallback } from "./components/Fallback";
 import { SantaIcon } from "./components/SantaIcon";
 import { GrandReveal } from "./components/GrandReveal";
 import { AetherMusic } from "./three/music";
-import { GiftCard } from "./components/GiftCard";
 import { SecretGarden } from "./components/SecretGarden";
 import type { GardenClick, GardenPhase } from "./three/garden";
 import sparkleImage from "./assets/sparkle-baubles.jfif";
 
 export default function App() {
   const [supported, setSupported] = useState(webglAvailable);
-  const [giftOpen, setGiftOpen] = useState(false);
-  const giftApi = useRef<{ open: () => void; release: () => void } | null>(null);
   const [gardenOpen, setGardenOpen] = useState(false);
   const [gardenPhase, setGardenPhase] = useState<GardenPhase>("entree");
   const [gardenHas3D, setGardenHas3D] = useState(false);
@@ -27,15 +24,6 @@ export default function App() {
     replay: () => void;
     exit: () => void;
   } | null>(null);
-  const closeGift = () => {
-    giftApi.current?.release();
-    setGiftOpen(false);
-  };
-  const openSecret = () => {
-    closeGift();
-    setGardenPhase("entree");
-    setGardenOpen(true);
-  };
   const handleGardenEvent = useCallback((e: GardenClick) => {
     const p: GardenPhase | null = e === "lettre" ? "lettre" : e === "rose" ? "rose" : e === "coeur" ? "coeur" : null;
     if (p) {
@@ -70,10 +58,6 @@ export default function App() {
       {supported ? (
         <Aether
           onLost={() => setSupported(false)}
-          onGift={() => setGiftOpen(true)}
-          onRegisterGift={(api) => {
-            giftApi.current = api;
-          }}
           onRegisterGarden={(api) => {
             gardenApi.current = api;
             setGardenHas3D(true);
@@ -82,20 +66,12 @@ export default function App() {
         />
       ) : (
         <Fallback
-          onGift={() => setGiftOpen(true)}
           onGarden={() => {
             setGardenPhase("entree");
             setGardenOpen(true);
           }}
         />
       )}
-      <GiftCard
-        open={giftOpen}
-        onClose={closeGift}
-        onOpen3D={() => giftApi.current?.open()}
-        onCloseKeepCamera={() => setGiftOpen(false)}
-        onSecret={openSecret}
-      />
       <SecretGarden
         open={gardenOpen}
         has3D={gardenHas3D}
@@ -119,14 +95,10 @@ export default function App() {
 
 function Aether({
   onLost,
-  onGift,
-  onRegisterGift,
   onRegisterGarden,
   onGardenEvent,
 }: {
   onLost: () => void;
-  onGift: () => void;
-  onRegisterGift: (api: { open: () => void; release: () => void }) => void;
   onRegisterGarden: (api: {
     enter: () => void;
     phase: (p: GardenPhase) => void;
@@ -415,12 +387,6 @@ function Aether({
     });
   }, [onRegisterGarden]);
 
-  useEffect(() => {
-    onRegisterGift({
-      open: () => xp.current?.openGiftWorld(),
-      release: () => xp.current?.releaseGift(),
-    });
-  }, [onRegisterGift]);
 
   const replayReveal = () => {
     if (burstTimer.current) window.clearTimeout(burstTimer.current);
@@ -444,25 +410,9 @@ function Aether({
       <div ref={stage} className={`stage fixed inset-x-0 top-0 ${hovered ? "cursor-pointer" : ""}`} />
       <div ref={scroller} aria-hidden className="scroll-length" />
 
-      <Story root={root} ready={ready} dimmed={!!selected} onFamily={openFamily} onExplore={() => go(61)} onRestart={() => go(0)} onGift={onGift} />
+      <Story root={root} ready={ready} dimmed={!!selected} onFamily={openFamily} onExplore={() => go(61)} onRestart={() => go(0)} />
 
       <GrandReveal key={revealKey} ready={ready} onDone={handleRevealDone} onOpeningSound={handleOpeningSound} />
-
-      <button
-        type="button"
-        data-ui
-        onClick={onGift}
-        aria-label="Mon cadeau"
-        title="Mon cadeau — pour chaque visiteur"
-        className={`btn-glass fixed top-[8.7rem] right-4 z-[35] max-w-[calc(100vw-2rem)] transition-opacity duration-300 md:top-auto md:right-10 md:bottom-[max(1.4rem,env(safe-area-inset-bottom))] ${selected ? "pointer-events-none opacity-0" : "opacity-100"}`}
-      >
-        <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <rect x="3" y="8" width="14" height="9.5" rx="1.4" />
-          <path d="M2.6 8h14.8M10 8v9.5" />
-          <path d="M10 8C8.2 8 5.4 7.3 5.4 5.2c0-1.5 1.4-2.3 2.6-1.7C9.3 4.1 10 6 10 8zm0 0c1.8 0 4.6-.7 4.6-2.8 0-1.5-1.4-2.3-2.6-1.7C10.7 4.1 10 6 10 8z" />
-        </svg>
-        Mon cadeau
-      </button>
 
       <header
         className={`pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-[max(1.25rem,env(safe-area-inset-left))] py-4 pt-[max(1rem,env(safe-area-inset-top))] transition-opacity duration-700 md:px-10 md:py-7 ${ready ? "opacity-100" : "opacity-0"}`}
