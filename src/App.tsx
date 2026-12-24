@@ -153,6 +153,7 @@ function Aether({
   const [musicOn, setMusicOn] = useState(false);
   const autoMusicTried = useRef(false);
   const [celestialPhase, setCelestialPhase] = useState<"pret" | "en cours" | "terminé">("pret");
+  const celestialPhaseRef = useRef<"pret" | "en cours" | "terminé">("pret");
   const [celestialMuted, setCelestialMuted] = useState(false);
   const [revealKey, setRevealKey] = useState(0);
   const [showWelcome, setShowWelcome] = useState(false);
@@ -167,6 +168,7 @@ function Aether({
   const appliedDayRef = useRef(false);
   const burstTimer = useRef<number | null>(null);
   const welcomeTimer = useRef<number | null>(null);
+  const paradiseTimer = useRef<number | null>(null);
 
   /* Scène : créée une fois, hors de l'arbre React */
   useEffect(() => {
@@ -219,6 +221,7 @@ function Aether({
       window.clearTimeout(boot);
       if (burstTimer.current) window.clearTimeout(burstTimer.current);
       if (welcomeTimer.current) window.clearTimeout(welcomeTimer.current);
+      if (paradiseTimer.current) window.clearTimeout(paradiseTimer.current);
       detach();
       tale.current?.kill();
       musicRef.current?.dispose();
@@ -318,13 +321,23 @@ function Aether({
       }) ?? null;
   };
 
-  /* Le Réveil Céleste : un clic lance la fanfare, un deuxième ne relance rien pendant la séquence. */
-  const wakeParadise = () => {
-    if (celestialPhase === "en cours") return;
+  /* Le Réveil Céleste : joué automatiquement juste après le lever de
+     rideau, et rejouable à tout moment depuis son bouton. La phase est
+     suivie dans une réf pour que le minuteur automatique (posé dans
+     handleRevealDone) ne lise jamais une valeur périmée. */
+  const wakeParadise = useCallback(() => {
+    if (celestialPhaseRef.current === "en cours") return;
+    celestialPhaseRef.current = "en cours";
     setCelestialPhase("en cours");
-    const ok = xp.current?.playCelestial(() => setCelestialPhase("terminé"));
-    if (!ok) setCelestialPhase("pret");
-  };
+    const ok = xp.current?.playCelestial(() => {
+      celestialPhaseRef.current = "terminé";
+      setCelestialPhase("terminé");
+    });
+    if (!ok) {
+      celestialPhaseRef.current = "pret";
+      setCelestialPhase("pret");
+    }
+  }, []);
   const toggleCelestialMute = () => {
     const next = !celestialMuted;
     setCelestialMuted(next);
@@ -352,9 +365,13 @@ function Aether({
     xp.current?.setSantaVisible(true);
     if (burstTimer.current) window.clearTimeout(burstTimer.current);
     burstTimer.current = window.setTimeout(() => xp.current?.burstCelestial(), 1200);
+    // Le paradis s'éveille tout seul après le lever de rideau : les anges
+    // sonnent la fanfare dès que la cérémonie d'ouverture s'achève.
+    if (paradiseTimer.current) window.clearTimeout(paradiseTimer.current);
+    paradiseTimer.current = window.setTimeout(() => wakeParadise(), 1800);
     // Le traîneau passe une première fois, quelques instants après le lever de rideau
     window.setTimeout(() => xp.current?.playSleigh(), 9000);
-  }, []);
+  }, [wakeParadise]);
 
   const toggleDay = () => {
     const next = !dayMode;
@@ -408,6 +425,7 @@ function Aether({
   const replayReveal = () => {
     if (burstTimer.current) window.clearTimeout(burstTimer.current);
     if (welcomeTimer.current) window.clearTimeout(welcomeTimer.current);
+    if (paradiseTimer.current) window.clearTimeout(paradiseTimer.current);
     xp.current?.setSantaVisible(false);
     setShowWelcome(false);
     setRevealKey((n) => n + 1);
