@@ -364,6 +364,12 @@ function Aether({
     }
   }, [ready, dayMode]);
 
+  /* Le mode jour habille aussi l'interface (voir index.css) ; le jardin
+     secret, lui, garde sa nuit grâce à :not(.garden-open). */
+  useEffect(() => {
+    document.documentElement.classList.toggle("day", dayMode);
+  }, [dayMode]);
+
   useEffect(() => {
     onRegisterGarden({
       enter: () => {
@@ -642,7 +648,7 @@ function Aether({
         />
         <div
           aria-hidden
-          className="absolute inset-0 bg-gradient-to-b from-[#2a0207]/72 via-[#4a030d]/30 to-[#160104]/88"
+          className="loader-veil absolute inset-0 bg-gradient-to-b from-[#2a0207]/72 via-[#4a030d]/30 to-[#160104]/88"
         />
         <div className="relative z-10 flex h-full flex-col items-center justify-center gap-5 px-6 py-8">
           <span className="gold-text font-script text-[clamp(3.6rem,13vw,7.5rem)] leading-none">Aether</span>

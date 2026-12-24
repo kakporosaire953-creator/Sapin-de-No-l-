@@ -78,7 +78,11 @@ export class Experience {
   private gardenMode = false;
   private pendingGarden = false;
   private dayWeight = { v: 0 };
-  private fogDay = new THREE.Color(0x8a7a63);
+  private fogDay = new THREE.Color(0xe7d8bc);
+  private fillSkyNight = new THREE.Color(0xa9c4e8);
+  private fillSkyDay = new THREE.Color(0xcfe2f5);
+  private fillGndNight = new THREE.Color(0x2a1a0a);
+  private fillGndDay = new THREE.Color(0xeccd9e);
   private realmWeights: RealmWeights = { nuit: 1, jardin: 0, ciel: 0, merveilles: 0 };
   private sleighProgress = 0;
   private lastSleighAt = -1e9;
@@ -646,7 +650,7 @@ export class Experience {
     U.uTime.value = t;
     U.uForm.value = s.form;
     U.uFormMode.value = s.formMode;
-    U.uLights.value = s.lights * (0.93 + 0.07 * Math.sin(t * 0.9)) * (1 + rw.merveilles * 0.65 + rw.jardin * 0.15); // respiration
+    U.uLights.value = s.lights * (0.93 + 0.07 * Math.sin(t * 0.9)) * (1 + rw.merveilles * 0.65 + rw.jardin * 0.15) * (1 - dw * 0.3); // respiration
     U.uPulse.value = s.pulse;
     U.uStar.value = s.star;
     U.uBurst.value.w = Math.min(20, U.uBurst.value.w + dt);
@@ -662,9 +666,10 @@ export class Experience {
     H.uHolo.value = s.holo;
     H.uFrag.value = s.fragments;
     H.uSpeed.value = this.reduced ? 0 : s.speed;
-    E.uSky.value = s.sky * (rw.nuit + rw.jardin * 0.55 + rw.ciel * 1.55 + rw.merveilles * 1.15 + dw * 1.6);
+    E.uSky.value = s.sky * (rw.nuit + rw.jardin * 0.55 + rw.ciel * 1.55 + rw.merveilles * 1.15);
+    E.uDay.value = dw;
     E.uAmb.value = s.ambient;
-    this.uSnow.value = (0.25 + 0.75 * s.ambient) * (rw.nuit + rw.jardin * 0.12 + rw.ciel * 0.4 + rw.merveilles * 0.8) * (1 - dw * 0.8);
+    this.uSnow.value = (0.25 + 0.75 * s.ambient) * (rw.nuit + rw.jardin * 0.12 + rw.ciel * 0.4 + rw.merveilles * 0.8) * (1 - dw * 0.92);
 
     // Rotation de l'arbre par le visiteur ; elle s'efface avant la dispersion
     if (!this.dragging && !this.selected) {
@@ -708,13 +713,19 @@ export class Experience {
     L.rimBlue.intensity *= 1 + rw.ciel * 0.9;
     L.base.intensity *= 1 + rw.merveilles * 0.6 + rw.jardin * 0.3;
     L.key.intensity *= 1 + dw * 0.9;
+    L.key.intensity += dw * 2.4;
     L.fill.intensity *= 1 + dw * 1.3;
-    L.rimBlue.intensity *= 1 - dw * 0.45;
+    L.fill.intensity += dw * 1.15;
+    L.rimBlue.intensity *= 1 - dw * 0.8;
+    L.rimViolet.intensity *= 1 - dw * 0.65;
+    L.fill.color.lerpColors(this.fillSkyNight, this.fillSkyDay, dw);
+    L.fill.groundColor.lerpColors(this.fillGndNight, this.fillGndDay, dw);
     const fog = this.scene.fog as THREE.FogExp2;
     fog.density = 0.0085 * (rw.nuit + rw.jardin * 0.62 + rw.ciel * 1.05 + rw.merveilles * 0.8);
     fog.color.set(0x04070c).lerp(this.fogJardin, rw.jardin).lerp(this.fogCiel, rw.ciel).lerp(this.fogMerveilles, rw.merveilles).lerp(this.fogDay, dw);
-    fog.density *= 1 - dw * 0.45;
+    fog.density *= 1 - dw * 0.55;
     L.base.intensity = 5 * s.lights + 3 * s.seed * smooth(3 - s.seedY, 0, 2);
+    L.base.intensity += dw * 2.4;
     // Lumières intégrées au feuillage, faisceau de l'étoile et onde du socle
     L.inner.forEach((l, i) => (l.intensity = s.lights * (1.7 + 0.5 * Math.sin(t * 1.3 + i * 2.1))));
     if (L.top) L.top.intensity = s.seed * 22 * (1 - 0.45 * s.star);
@@ -728,7 +739,7 @@ export class Experience {
       core.light.intensity = s.core * (2.6 + Math.sin(t * 2.2) * 0.8);
       (core.glow.material as THREE.SpriteMaterial).opacity = s.core * 0.7;
     }
-    this.scene.environmentIntensity = (0.12 + 0.88 * s.ambient) * (rw.nuit * 0.92 + rw.jardin * 1.15 + rw.ciel * 1.3 + rw.merveilles * 1.05) * (1 + dw * 0.45);
+    this.scene.environmentIntensity = (0.12 + 0.88 * s.ambient) * (rw.nuit * 0.92 + rw.jardin * 1.15 + rw.ciel * 1.3 + rw.merveilles * 1.05) * (1 + dw * 0.8) + dw * 0.8;
     // L'éclairage accompagne la caméra : l'arbre est aussi beau de dos que de face
     this.rig += wrap(camAz - this.rig) * (1 - Math.exp(-dt * 3));
     const place = (l: THREE.Object3D, a: number, r: number, y: number) => l.position.set(Math.cos(this.rig + a) * r, y, Math.sin(this.rig + a) * r);
