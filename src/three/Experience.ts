@@ -5,8 +5,6 @@ import {
   DepthOfFieldEffect,
   EffectComposer,
   EffectPass,
-  NoiseEffect,
-  BlendFunction,
   RenderPass,
   ToneMappingEffect,
   ToneMappingMode,
@@ -90,6 +88,10 @@ export class Experience {
   private hovered: Ornament | null = null;
   private pickDirty = false;
   private ray = new THREE.Raycaster();
+  // Vecteurs réutilisés par le picking : zéro allocation à chaque survol
+  private _pickC = new THREE.Vector3();
+  private _pickOut = new THREE.Vector3();
+  private _pickToCam = new THREE.Vector3();
 
   // Mise au point sur un ornement
   private focus = { amt: 0, lift: 0 };
@@ -200,18 +202,15 @@ export class Experience {
       mipmapBlur: true,
       luminanceThreshold: 1.0,
       luminanceSmoothing: 0.3,
-      intensity: 0.55,
+      intensity: 0.45,
       radius: 0.72,
-      levels: q.tier === "legere" ? 5 : 7,
+      levels: q.tier === "legere" ? 5 : 6,
     });
-    const noise = new NoiseEffect({ blendFunction: BlendFunction.SOFT_LIGHT, premultiply: false });
-    noise.blendMode.opacity.value = 0.07;
     this.finalPass = new EffectPass(
       this.camera,
       this.bloom,
       new VignetteEffect({ offset: 0.24, darkness: 0.62 }),
       new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
-      noise,
     );
     this.composer.addPass(this.finalPass);
   }
@@ -270,7 +269,7 @@ export class Experience {
     this.dragging = false;
   }
 
-  private worldCenter(o: Ornament, target = new THREE.Vector3()) {
+  private worldCenter(o: Ornament, target: THREE.Vector3) {
     return target.copy(o.center).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.treeGroup.rotation.y);
   }
 
@@ -279,8 +278,9 @@ export class Experience {
     if (!this.interactive || Math.abs(this.pointer.x) > 1.2) return null;
     this.ray.setFromCamera(this.pointer, this.camera);
     const { origin, direction } = this.ray.ray;
-    const c = new THREE.Vector3();
-    const out = new THREE.Vector3();
+    const c = this._pickC;
+    const out = this._pickOut;
+    const toCam = this._pickToCam;
     const minPx = 20 / ((this.h / 2) * this.camera.projectionMatrix.elements[5]);
     let best: Ornament | null = null;
     let score = 1;
@@ -288,9 +288,10 @@ export class Experience {
       if (o.family !== "manga" && uReveals.value[o.family === "code" || o.family === "touche" || o.family === "terminal" ? "z" : "y"] < 0.8) continue;
       this.worldCenter(o, c);
       out.set(c.x, 0, c.z).normalize();
-      const toCam = origin.clone().sub(c);
-      if (toCam.clone().setY(0).normalize().dot(out) < 0.12) continue; // face cachée
-      const along = c.clone().sub(origin).dot(direction);
+      toCam.copy(origin).sub(c);
+      toCam.y = 0;
+      if (toCam.normalize().dot(out) < 0.12) continue; // face cachée
+      const along = (c.x - origin.x) * direction.x + (c.y - origin.y) * direction.y + (c.z - origin.z) * direction.z;
       if (along < 0) continue;
       const d = this.ray.ray.distanceToPoint(c);
       const tol = Math.max(o.radius * 1.05, minPx * along);
@@ -317,7 +318,7 @@ export class Experience {
     let score = 1e9;
     for (const o of this.ornaments) {
       if (o.family !== family) continue;
-      const c = this.worldCenter(o);
+      const c = this.worldCenter(o, this._pickC);
       const da = Math.abs(wrap(Math.atan2(c.z, c.x) - camAz));
       const s = da * 1.6 + Math.abs(c.y - 5) * 0.22;
       if (s < score) {
@@ -331,7 +332,7 @@ export class Experience {
   select(o: Ornament) {
     const first = !this.selected;
     this.selected = o;
-    const c = this.worldCenter(o);
+    const c = this.worldCenter(o, this._pickC);
     const portrait = this.w / this.h < 0.9;
     const az = Math.atan2(c.z, c.x);
     const r = Math.hypot(c.x, c.z) + o.radius * (portrait ? 10.2 : 7.4) + 0.55;

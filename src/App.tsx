@@ -6,6 +6,7 @@ import { CHAPTERS, familyInfo, type Family } from "./story/content";
 import { Story } from "./components/Story";
 import { OrnamentWindow } from "./components/OrnamentWindow";
 import { Fallback } from "./components/Fallback";
+import { SantaIcon } from "./components/SantaIcon";
 import { AetherMusic } from "./three/music";
 
 export default function App() {
@@ -18,7 +19,6 @@ function Aether({ onLost }: { onLost: () => void }) {
   const scroller = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLElement>(null);
   const tip = useRef<HTMLDivElement>(null);
-  const bar = useRef<HTMLSpanElement>(null);
   const xp = useRef<Experience | null>(null);
   const tale = useRef<StoryHandle | null>(null);
   const stopAuto = useRef<(() => void) | null>(null);
@@ -64,7 +64,6 @@ function Aether({ onLost }: { onLost: () => void }) {
 
       let current = -1;
       tale.current = createStory(root.current, scroller.current, reduced, (t) => {
-        if (bar.current) bar.current.style.transform = `scaleX(${t / 100})`;
         const c = t < 15 ? 0 : t < 31 ? 1 : t < 55.5 ? 2 : t < 71 ? 3 : t < 85 ? 4 : 5;
         if (c !== current) {
           current = c;
@@ -152,20 +151,17 @@ function Aether({ onLost }: { onLost: () => void }) {
           aria-label="AETHER, revenir au début"
           className={`logo group pointer-events-auto py-1 transition-opacity duration-500 ${chapter > 0 ? "opacity-100" : "opacity-0"}`}
         >
-          <svg viewBox="0 0 44 44" className="logo-mark" aria-hidden>
-            <defs>
-              <linearGradient id="aether-lg" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#ff8a2a" />
-                <stop offset="1" stopColor="#f0c677" />
-              </linearGradient>
-            </defs>
-            <rect x="8.2" y="8.2" width="27.6" height="27.6" rx="3" transform="rotate(45 22 22)" fill="none" stroke="url(#aether-lg)" strokeWidth="1.6" />
-            <path d="M22 9.5 L24.6 19.4 L34.5 22 L24.6 24.6 L22 34.5 L19.4 24.6 L9.5 22 L19.4 19.4 Z" fill="url(#aether-lg)" />
-            <circle cx="22" cy="22" r="2.1" fill="#fff4dc" />
+          <svg viewBox="0 0 44 44" className="logo-mark" aria-hidden fill="none">
+            {/* Monogramme : le A d'AETHER coiffe le bonnet du Père Noël */}
+            <path d="M11 35.5 L22 8.5 L33 35.5" stroke="#d8c49a" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M6.8 35.5 H15.2 M28.8 35.5 H37.2" stroke="#d8c49a" strokeWidth="1.7" strokeLinecap="round" />
+            <path d="M14.8 27.2 H29.2" stroke="#d8c49a" strokeWidth="1.4" strokeLinecap="round" />
+            <path d="M16.6 10.9 C17.5 6.1 20 3.4 24.1 3.2 C27.7 3 29.9 5.1 30.4 7.9 C30.6 9 29.8 9.9 28.7 10 L24 10.7 C21.1 11.1 18.3 11.2 16.6 10.9 Z" fill="#9e2b25" />
+            <circle cx="30.7" cy="8.6" r="1.9" fill="#f5efe3" />
+            <rect x="15.6" y="9.9" width="15.8" height="3.5" rx="1.75" fill="#f5efe3" />
           </svg>
           <span className="logo-word">
             <b>AETHER</b>
-            <small>Noël numérique, éd. 25</small>
           </span>
         </button>
         <button
@@ -174,7 +170,7 @@ function Aether({ onLost }: { onLost: () => void }) {
           onClick={toggleAuto}
           className="btn-glass pointer-events-auto"
           aria-pressed={playing}
-          title={playing ? "Arrêter la lecture et la musique" : "Le récit se déroule seul, avec la musique"}
+          title={playing ? "Arrêter la lecture et la musique" : "Le récit se déroule seul, sur Gloria in Excelsis Deo"}
         >
           {playing ? (
             <span className="eq" aria-hidden>
@@ -212,7 +208,22 @@ function Aether({ onLost }: { onLost: () => void }) {
           ))}
         </ol>
       </nav>
-      <span ref={bar} aria-hidden className="progress-thread md:hidden" />
+      <nav
+        aria-label="Chapitres"
+        className={`chapter-dots fixed top-1/2 right-4 z-20 flex-col -translate-y-1/2 transition-opacity duration-500 md:hidden ${ready && !selected ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      >
+        {CHAPTERS.map((c, i) => (
+          <button
+            key={c.id}
+            type="button"
+            data-ui
+            onClick={() => go(c.at)}
+            aria-current={i === chapter ? "step" : undefined}
+            aria-label={c.nav}
+            className="relative after:absolute after:-inset-3 after:content-['']"
+          />
+        ))}
+      </nav>
 
       <div ref={tip} aria-hidden className={`tooltip ${hovered && !selected ? "tooltip-on" : ""}`}>
         {hovered ? familyInfo(hovered).name : ""}
@@ -226,9 +237,10 @@ function Aether({ onLost }: { onLost: () => void }) {
         aria-hidden={ready}
       >
         <span className="font-display text-[clamp(2.6rem,7vw,4.6rem)] leading-none text-ivory">AETHER</span>
-        <span className="block h-px w-56 overflow-hidden bg-ivory/15">
-          <span className="load-bar block h-full origin-left transition-transform duration-500 ease-out" style={{ transform: `scaleX(${load.p})` }} />
+        <span aria-hidden className="santa-load">
+          <SantaIcon className="h-11 w-11" />
         </span>
+        <span className="load-pct">{Math.round(load.p * 100)}%</span>
         <span className="text-[1rem] text-ivory/75">{load.label}</span>
       </div>
     </>

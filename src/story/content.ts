@@ -56,7 +56,7 @@ export const FAMILIES: FamilyInfo[] = [
     name: "Cœur de réserve",
     plural: "Cœurs pixel",
     world: "Univers anime",
-    text: "Une vie de plus, pour finir l'année. Trente-quatre petits blocs dorés, assemblés comme sur un vieil écran de jeu.",
+    text: "Une vie de plus, pour finir l'année. 34 petits blocs dorés, assemblés comme sur un vieil écran de jeu.",
     detail: "Il clignote doucement quand les lumières sont allumées.",
   },
   {
@@ -72,7 +72,7 @@ export const FAMILIES: FamilyInfo[] = [
     name: "Sphère de code",
     plural: "Sphères de code",
     world: "Univers code",
-    text: "Une balise, une accolade, un point-virgule : les signes que l'on tape mille fois par jour, conservés sous verre soufflé.",
+    text: "Une balise, une accolade, un point et une virgule : les signes que l'on tape mille fois par jour, conservés sous verre soufflé.",
     detail: "Le symbole se tourne toujours vers vous.",
   },
   {
@@ -88,7 +88,7 @@ export const FAMILIES: FamilyInfo[] = [
     name: "Terminal de minuit",
     plural: "Terminaux",
     world: "Univers code",
-    text: "Quelques lignes laissées ouvertes un soir de décembre. Approchez-vous : elles se lisent vraiment.",
+    text: "Quelques lignes laissées ouvertes un soir de décembre. Regardez de près : elles se lisent vraiment.",
     detail: "Quatre écrans, quatre langages, un seul vœu.",
   },
 ];

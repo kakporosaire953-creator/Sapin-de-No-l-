@@ -5,6 +5,9 @@ import { FLAKE_AZ } from "../three/particles";
 import { DIM, story, type Story } from "../three/state";
 
 gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
+/* Sur mobile, la barre d'adresse change la hauteur en continu : sans ce garde fou,
+   ScrollTrigger se recalcule à chaque pixel et le défilement saccade. */
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 /* ------------------------------------------------------------------ */
 /* Caméra : une seule trajectoire continue, interpolée en Hermite       */
@@ -83,7 +86,9 @@ export function createStory(root: HTMLElement, scroller: HTMLElement, reduced: b
         trigger: scroller,
         start: "top top",
         end: "bottom bottom",
-        scrub: reduced ? true : 1.15,
+        /* Un lissage court : la scène suit la main sans « nager » derrière,
+           et GSAP cesse de recalculer la timeline longtemps après l'arrêt. */
+        scrub: reduced ? true : 0.45,
       },
     });
     const to = (at: number, end: number, vars: Partial<Story>, ease = "sine.inOut") =>
