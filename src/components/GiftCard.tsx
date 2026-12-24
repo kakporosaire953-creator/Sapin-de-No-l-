@@ -398,11 +398,13 @@ export function GiftCard({ open, onClose, onOpen3D, onRelease3D, onCloseKeepCame
 
   useEffect(() => {
     if (!open) return;
+    document.documentElement.classList.add("gift-open");
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     return () => {
+      document.documentElement.classList.remove("gift-open");
       window.removeEventListener("keydown", onKey);
       if (timerRef.current) window.clearTimeout(timerRef.current);
     };
@@ -511,167 +513,205 @@ export function GiftCard({ open, onClose, onOpen3D, onRelease3D, onCloseKeepCame
   const revealed = data.opened;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Mon cadeau">
-      <button
-        type="button"
-        aria-label="Fermer le cadeau"
-        className="absolute inset-0 cursor-default bg-black/70 backdrop-blur-sm"
-        onClick={close}
-      />
-      <div className="glass-window relative grid max-h-[96svh] w-full max-w-4xl gap-6 overflow-y-auto rounded-t-[28px] p-5 sm:rounded-[28px] md:grid-cols-[minmax(0,330px)_1fr] md:p-8">
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Fermer"
-          className="btn-round absolute top-4 right-4 z-10"
+    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Mon cadeau">
+      <div aria-hidden className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+      <div className="absolute inset-0 overflow-y-auto overscroll-contain">
+        <div
+          className="flex min-h-full items-end justify-center p-3 sm:items-center sm:p-6"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) close();
+          }}
         >
-          <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
-            <path d="M5 5l10 10M15 5L5 15" />
-          </svg>
-        </button>
+          <div className="gift-panel relative w-full max-w-4xl rounded-[26px] p-5 pt-6 pb-[max(1.4rem,env(safe-area-inset-bottom))] sm:p-8 sm:pb-8">
+            <div className="grid gap-6 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:gap-9">
+              <div className="min-w-0">
+                <div className="mx-auto w-full max-w-[252px] sm:max-w-[300px] md:max-w-[320px]">
+                  {revealed ? (
+                    <canvas
+                      ref={canvasRef}
+                      width={1200}
+                      height={1600}
+                      className="fade-in block h-auto w-full rounded-[18px] shadow-[0_24px_60px_rgb(0_0_0/0.55)] ring-1 ring-gold/40"
+                      role="img"
+                      aria-label={`Carte cadeau AETHER — ${selected.name}`}
+                    />
+                  ) : (
+                    <div
+                      aria-hidden
+                      className={`relative aspect-[3/4] w-full overflow-hidden rounded-[18px] shadow-[0_24px_60px_rgb(0_0_0/0.55)] ring-1 ring-gold/40 ${opening ? "gift-opening" : ""}`}
+                      style={{ background: "linear-gradient(160deg,#0b6b4a,#04301f 65%,#06281c)" }}
+                    >
+                      <div className={`gift-lid absolute inset-x-0 top-0 h-[18%] bg-[#07503a] shadow-[0_10px_24px_rgb(0_0_0/0.35)] ring-1 ring-gold/60 ${opening ? "gift-lid-open" : ""}`} />
+                      <div className="absolute top-0 bottom-0 left-1/2 w-[13%] -translate-x-1/2 bg-gradient-to-b from-[#f3d894] via-[#c9a86a] to-[#8a6d2f]" />
+                      <div className="absolute top-[9%] right-0 bottom-0 left-0 h-[13%] bg-gradient-to-r from-transparent via-[#e8c97a66] to-transparent" />
+                      <svg viewBox="0 0 120 70" className="absolute top-[2%] left-1/2 h-14 w-24 -translate-x-1/2 sm:h-16 sm:w-28" fill="none" stroke="#e8c97a" strokeWidth="5" aria-hidden>
+                        <ellipse cx="38" cy="35" rx="26" ry="14" transform="rotate(-24 38 35)" />
+                        <ellipse cx="82" cy="35" rx="26" ry="14" transform="rotate(24 82 35)" />
+                        <circle cx="60" cy="38" r="7" fill="#e8c97a" stroke="none" />
+                      </svg>
+                      <span className="absolute inset-x-0 bottom-[10%] text-center font-script text-3xl text-[#f3d894] sm:text-4xl">pour toi</span>
+                    </div>
+                  )}
+                </div>
+              </div>
 
-        <div className="mx-auto w-full max-w-[330px]">
-          {revealed ? (
-            <canvas
-              ref={canvasRef}
-              width={1200}
-              height={1600}
-              className="fade-in h-auto w-full rounded-[18px] shadow-[0_24px_60px_rgb(0_0_0/0.5)] ring-1 ring-gold/50"
-              role="img"
-              aria-label={`Carte cadeau AETHER — ${selected.name}`}
-            />
-          ) : (
-            <div
-              aria-hidden
-              className={`relative mx-auto aspect-[3/4] w-full overflow-hidden rounded-[18px] shadow-[0_24px_60px_rgb(0_0_0/0.5)] ring-1 ring-gold/50 ${opening ? "gift-opening" : ""}`}
-              style={{ background: "linear-gradient(160deg,#0b6b4a,#04301f 65%,#06281c)" }}
-            >
-              <div className={`gift-lid absolute inset-x-0 top-0 h-[18%] bg-[#07503a] shadow-[0_10px_24px_rgb(0_0_0/0.35)] ring-1 ring-gold/60 ${opening ? "gift-lid-open" : ""}`} />
-              <div className="absolute top-0 bottom-0 left-1/2 w-[13%] -translate-x-1/2 bg-gradient-to-b from-[#f3d894] via-[#c9a86a] to-[#8a6d2f]" />
-              <div className="absolute top-[9%] right-0 bottom-0 left-0 h-[13%] bg-gradient-to-r from-transparent via-[#e8c97a66] to-transparent" />
-              <svg viewBox="0 0 120 70" className="absolute top-[2%] left-1/2 h-16 w-28 -translate-x-1/2" fill="none" stroke="#e8c97a" strokeWidth="5" aria-hidden>
-                <ellipse cx="38" cy="35" rx="26" ry="14" transform="rotate(-24 38 35)" />
-                <ellipse cx="82" cy="35" rx="26" ry="14" transform="rotate(24 82 35)" />
-                <circle cx="60" cy="38" r="7" fill="#e8c97a" stroke="none" />
-              </svg>
-              <span className="absolute inset-x-0 bottom-[10%] text-center font-script text-4xl text-[#f3d894]">pour toi</span>
-            </div>
-          )}
-        </div>
+              <div className="min-w-0">
+                <div className="pr-12 md:pr-0">
+                  <p className="text-[0.62rem] font-semibold tracking-[0.24em] text-gold uppercase sm:text-[0.68rem] sm:tracking-[0.34em]">
+                    Le cadeau de chaque visiteur
+                  </p>
+                  <h2 className="mt-2 font-display text-[clamp(1.7rem,6vw,2.5rem)] leading-tight text-ivory">Mon cadeau</h2>
+                  <p className="mt-2 max-w-[46ch] text-[0.95rem] leading-relaxed text-ivory/80 sm:text-[0.98rem]">
+                    Choisis l'une des quatre cartes, ajoute ton prénom si tu le souhaites, puis ouvre le coffret pour la découvrir.
+                  </p>
+                </div>
 
-        <div className="min-w-0 pr-1">
-          <p className="text-[0.68rem] font-semibold tracking-[0.34em] text-gold uppercase">Le cadeau de chaque visiteur</p>
-          <h2 className="mt-2 font-display text-4xl text-ivory">Mon cadeau</h2>
-          <p className="mt-2 max-w-[44ch] text-[0.98rem] leading-relaxed text-ivory/80">
-            Choisis l'une des quatre cartes, ajoute ton prénom si tu le souhaites, puis ouvre le coffret pour la découvrir.
-          </p>
-
-          <div className="mt-6 grid grid-cols-4 gap-2" role="group" aria-label="Choisir une carte">
-            {REALMS.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                data-ui
-                aria-pressed={data.realm === r.id}
-                onClick={() => chooseRealm(r.id)}
-                className="group text-center"
-              >
-                <span
-                  className={`block h-12 rounded-xl ring-1 transition ${data.realm === r.id ? "ring-2 ring-gold" : "ring-ivory/25 group-hover:ring-gold/60"}`}
-                  style={{ background: r.gradient }}
-                >
-                  <span className="mx-auto mt-3 block h-2 w-2 rotate-45 bg-gold" />
-                </span>
-                <span className={`mt-1.5 block text-[0.62rem] leading-tight font-semibold tracking-wide ${data.realm === r.id ? "text-gold" : "text-ivory/75"}`}>
-                  {r.name}
-                </span>
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 min-h-[1.4em] text-sm text-ivory/70">{selected.desc}</p>
-
-          <label className="mt-5 block text-sm font-semibold text-ivory" htmlFor="gift-message">
-            Message de la carte
-          </label>
-          <select
-            id="gift-message"
-            value={data.message}
-            onChange={(e) => save({ ...data, message: e.target.value })}
-            className="mt-2 w-full rounded-full bg-night/70 px-4 py-3 text-ivory ring-1 ring-gold/35 outline-none focus:ring-gold"
-          >
-            {MESSAGES.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-
-          <label className="mt-5 block text-sm font-semibold text-ivory" htmlFor="gift-name">
-            Ton prénom <span className="font-normal text-ivory/60">(facultatif)</span>
-          </label>
-          <input
-            id="gift-name"
-            value={data.name}
-            maxLength={32}
-            onChange={(e) => save({ ...data, name: e.target.value })}
-            placeholder="Ex. Léa"
-            autoComplete="off"
-            className="mt-2 w-full rounded-full bg-night/70 px-4 py-3 text-ivory ring-1 ring-gold/35 outline-none placeholder:text-ivory/40 focus:ring-gold"
-          />
-
-          <div className="mt-7 flex flex-wrap gap-3">
-            {!revealed && (
-              <button type="button" data-ui onClick={openCoffret} disabled={opening} className="btn-gold disabled:opacity-70">
-                {opening ? "Le coffret s'ouvre…" : "Ouvrir le coffret"}
-              </button>
-            )}
-            <button type="button" data-ui onClick={download} disabled={!revealed} className="btn-glass disabled:opacity-45">
-              Télécharger mon cadeau
-            </button>
-            <button type="button" data-ui onClick={share} disabled={!revealed} className="btn-glass disabled:opacity-45">
-              Partager mon cadeau
-            </button>
-          </div>
-          {onOpen3D && !revealed && (
-            <p className="mt-3 text-xs text-ivory/60">
-              En l'ouvrant, la caméra se rapprochera du coffret devant le sapin — rouvre « Mon cadeau » ensuite pour télécharger ta carte.
-            </p>
-          )}
-          <p aria-live="polite" className="mt-3 min-h-[1.4em] text-sm text-gold/90">
-            {status}
-          </p>
-          {revealed && onSecret && (
-            <div className="mt-7 flex flex-col items-center">
-              <button
-                type="button"
-                data-ui
-                onClick={openSecret}
-                aria-label="Une dernière surprise t'attend"
-                className="group relative h-28 w-full max-w-sm overflow-hidden rounded-2xl shadow-[0_18px_44px_rgb(0_0_0/0.5)] ring-1 ring-gold/70 transition-transform duration-300 hover:scale-[1.02]"
-                style={{ background: "linear-gradient(150deg,#70172a,#420b1a 75%)" }}
-              >
-                <span aria-hidden className="absolute inset-x-0 top-0 h-[52%] bg-[#8e1f38]/85 [clip-path:polygon(0_0,100%_0,50%_100%)]" />
-                <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-gold/70" />
-                {secretStage === 1 &&
-                  [18, 32, 46, 58, 68, 78].map((left, i) => (
-                    <span key={i} aria-hidden className="secret-spark" style={{ left: `${left}%`, top: "46%", animationDelay: `${i * 0.09}s` }} />
+                <p className="mt-7 text-[0.72rem] font-semibold tracking-[0.18em] text-gold/85 uppercase">L'univers de ta carte</p>
+                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-2" role="group" aria-label="Choisir une carte">
+                  {REALMS.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      data-ui
+                      aria-pressed={data.realm === r.id}
+                      onClick={() => chooseRealm(r.id)}
+                      className="group text-center"
+                    >
+                      <span
+                        className={`relative block h-14 overflow-hidden rounded-2xl ring-1 transition sm:h-12 ${data.realm === r.id ? "ring-2 ring-gold" : "ring-ivory/25 group-hover:ring-gold/60"}`}
+                        style={{ background: r.gradient }}
+                      >
+                        <span className="mx-auto mt-4 block h-2 w-2 rotate-45 bg-gold sm:mt-3" />
+                        {data.realm === r.id && (
+                          <span className="absolute top-1.5 right-1.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-gold text-[#171208]">
+                            <svg viewBox="0 0 20 20" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                              <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+                            </svg>
+                          </span>
+                        )}
+                      </span>
+                      <span className={`mt-1.5 block text-[0.72rem] leading-tight font-semibold tracking-wide sm:text-[0.68rem] ${data.realm === r.id ? "text-gold" : "text-ivory/75"}`}>
+                        {r.name}
+                      </span>
+                    </button>
                   ))}
-                <span
-                  aria-hidden
-                  className={`secret-seal absolute top-[42%] left-1/2 flex h-11 w-11 items-center justify-center rounded-full font-script text-[1.35rem] text-[#f3d894] ring-2 ring-[#d8b77a] ${secretStage === 1 ? "secret-seal-broken" : ""}`}
-                  style={{ background: "radial-gradient(circle at 35% 30%, #c2183f, #70172a 72%)" }}
+                </div>
+                <p className="mt-2.5 min-h-[2.4em] text-[0.85rem] leading-snug text-ivory/65">{selected.desc}</p>
+
+                <label className="mt-6 block text-[0.72rem] font-semibold tracking-[0.18em] text-gold/85 uppercase" htmlFor="gift-message">
+                  Message de la carte
+                </label>
+                <select
+                  id="gift-message"
+                  value={data.message}
+                  onChange={(e) => save({ ...data, message: e.target.value })}
+                  className="mt-2 w-full rounded-2xl bg-black/30 px-4 py-3 text-base text-ivory ring-1 ring-ivory/15 outline-none transition focus:ring-2 focus:ring-gold"
                 >
-                  A
-                </span>
-              </button>
-              <p className="mt-3 font-script text-3xl text-[#f3d894]">Une dernière surprise t'attend…</p>
+                  {MESSAGES.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+
+                <label className="mt-6 block text-[0.72rem] font-semibold tracking-[0.18em] text-gold/85 uppercase" htmlFor="gift-name">
+                  Ton prénom <span className="font-normal tracking-normal normal-case text-ivory/55">(facultatif)</span>
+                </label>
+                <input
+                  id="gift-name"
+                  value={data.name}
+                  maxLength={32}
+                  onChange={(e) => save({ ...data, name: e.target.value })}
+                  placeholder="Ex. Léa"
+                  autoComplete="off"
+                  className="mt-2 w-full rounded-2xl bg-black/30 px-4 py-3 text-base text-ivory ring-1 ring-ivory/15 outline-none transition placeholder:text-ivory/35 focus:ring-2 focus:ring-gold"
+                />
+
+                <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+                  {!revealed && (
+                    <button type="button" data-ui onClick={openCoffret} disabled={opening} className="btn-gold w-full justify-center disabled:opacity-70 sm:w-auto">
+                      <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <rect x="3" y="8" width="14" height="9.5" rx="1.4" />
+                        <path d="M2.6 8h14.8M10 8v9.5" />
+                        <path d="M10 8C8.2 8 5.4 7.3 5.4 5.2c0-1.5 1.4-2.3 2.6-1.6C11.8 3.5 14.6 3.7 14.6 5.2c0 1.8-2.8 2.8-4.6 2.8z" />
+                      </svg>
+                      {opening ? "Le coffret s'ouvre…" : "Ouvrir le coffret"}
+                    </button>
+                  )}
+                  <button type="button" data-ui onClick={download} disabled={!revealed} className="btn-glass w-full justify-center disabled:opacity-45 sm:w-auto">
+                    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="M10 3v8m0 0L6.8 7.8M10 11l3.2-3.2M3.5 15.5h13" />
+                    </svg>
+                    Télécharger mon cadeau
+                  </button>
+                  <button type="button" data-ui onClick={share} disabled={!revealed} className="btn-glass w-full justify-center disabled:opacity-45 sm:w-auto">
+                    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <circle cx="6" cy="10" r="2.4" />
+                      <circle cx="15.5" cy="4.8" r="2.4" />
+                      <circle cx="15.5" cy="15.2" r="2.4" />
+                      <path d="M8.1 8.9l5.2-2.7M8.1 11.1l5.2 2.7" />
+                    </svg>
+                    Partager mon cadeau
+                  </button>
+                </div>
+                {onOpen3D && !revealed && (
+                  <p className="mt-3 text-xs leading-relaxed text-ivory/55">
+                    En l'ouvrant, la caméra se rapprochera du coffret devant le sapin — rouvre « Mon cadeau » ensuite pour télécharger ta carte.
+                  </p>
+                )}
+                <p aria-live="polite" className="mt-3 min-h-[1.4em] text-sm text-gold/90">
+                  {status}
+                </p>
+
+                {revealed && onSecret && (
+                  <div className="mt-6 border-t border-gold/20 pt-6">
+                    <div className="flex flex-col items-center">
+                      <button
+                        type="button"
+                        data-ui
+                        onClick={openSecret}
+                        aria-label="Une dernière surprise t'attend"
+                        className="group relative h-24 w-full max-w-sm overflow-hidden rounded-2xl shadow-[0_18px_44px_rgb(0_0_0/0.5)] ring-1 ring-gold/70 transition-transform duration-300 hover:scale-[1.02] sm:h-28"
+                        style={{ background: "linear-gradient(150deg,#70172a,#420b1a 75%)" }}
+                      >
+                        <span aria-hidden className="absolute inset-x-0 top-0 h-[52%] bg-[#8e1f38]/85 [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+                        <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-gold/70" />
+                        {secretStage === 1 &&
+                          [18, 32, 46, 58, 68, 78].map((left, i) => (
+                            <span key={i} aria-hidden className="secret-spark" style={{ left: `${left}%`, top: "46%", animationDelay: `${i * 0.09}s` }} />
+                          ))}
+                        <span
+                          aria-hidden
+                          className={`secret-seal absolute top-[42%] left-1/2 flex h-11 w-11 items-center justify-center rounded-full font-script text-[1.35rem] text-[#f3d894] ring-2 ring-[#d8b77a] ${secretStage === 1 ? "secret-seal-broken" : ""}`}
+                          style={{ background: "radial-gradient(circle at 35% 30%, #c2183f, #70172a 72%)" }}
+                        >
+                          A
+                        </span>
+                      </button>
+                      <p className="mt-3 font-script text-2xl text-[#f3d894] sm:text-3xl">Une dernière surprise t'attend…</p>
+                    </div>
+                  </div>
+                )}
+
+                <p className="mt-6 border-t border-ivory/10 pt-4 text-[0.72rem] leading-relaxed text-ivory/50">
+                  Ton cadeau est gardé dans ce navigateur : rouvre-le et retélécharge-le quand tu veux. Rien n'est envoyé sur un serveur.
+                </p>
+              </div>
             </div>
-          )}
-          <p className="mt-1 text-xs text-ivory/55">
-            Ton cadeau est gardé dans ce navigateur : rouvre-le et retélécharge-le quand tu veux. Rien n'est envoyé sur un serveur.
-          </p>
+          </div>
         </div>
       </div>
+      <button
+        type="button"
+        data-ui
+        onClick={close}
+        aria-label="Fermer"
+        className="btn-round absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-10 sm:top-5 sm:right-5"
+      >
+        <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+          <path d="M5 5l10 10M15 5L5 15" />
+        </svg>
+      </button>
     </div>
   );
 }
