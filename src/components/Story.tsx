@@ -33,8 +33,8 @@ export function Story({ root, ready, dimmed, onFamily, onExplore, onRestart }: P
       <section id="eveil" className="absolute inset-0 flex flex-col items-center text-center" aria-labelledby="t-eveil">
         <div className="hero mt-[15svh] px-5 md:mt-[11svh]">
           <Eyebrow>Séquence 01 : L'éveil</Eyebrow>
-          <h1 id="t-eveil" data-line className="font-display text-[clamp(4.1rem,17.5vw,16.5rem)] leading-[0.86] text-ivory">
-            AETHER
+          <h1 id="t-eveil" data-line className="gold-text font-script text-[clamp(5.4rem,20vw,19rem)] leading-[0.95]">
+            Aether
           </h1>
           <p data-line className="mt-5 text-[1.12rem] text-ivory/85 md:mt-7 md:text-[1.4rem]">
             Le sapin de Noël numérique{" "}
@@ -116,7 +116,7 @@ export function Story({ root, ready, dimmed, onFamily, onExplore, onRestart }: P
 
       <section id="renaissance" className={side} aria-labelledby="t-ren">
         <Eyebrow>Séquence 08 : La renaissance</Eyebrow>
-        <h2 id="t-ren" data-line className="font-display text-balance text-[clamp(2.7rem,6.6vw,6.4rem)] leading-[1] text-ivory">
+        <h2 id="t-ren" data-line className="gold-text font-script text-balance text-[clamp(3.4rem,9vw,8rem)] leading-[1.05]">
           La magie de&nbsp;Noël prend&nbsp;vie.
         </h2>
         <div data-line className="mt-7 flex flex-wrap gap-3 md:mt-10">

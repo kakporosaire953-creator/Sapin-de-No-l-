@@ -40,6 +40,9 @@ export const story = {
   speed: 0, // lignes de vitesse manga
   fragments: 0, // éclats de code
 
+  // Le Réveil Céleste : 0 = jardin endormi, 1 = pleine fanfare des anges
+  celestial: 0,
+
   // Ambiance
   key: 0.05,
   ambient: 0.04,

@@ -164,6 +164,15 @@ export function createStory(root: HTMLElement, scroller: HTMLElement, reduced: b
     to(95, 100, { orbit: 0.9, holo: 0.75, fragments: 0.5 });
     to(94.5, 100, { pulse: 0.998 }, "none");
 
+    /* Le Réveil Céleste suit le récit : les anges appellent, le jardin fleurit,
+       puis la dispersion apaise la scène jusqu'à la renaissance. */
+    to(15, 26, { celestial: 0.22 });
+    to(30, 42, { celestial: 0.48 });
+    to(47, 58, { celestial: 0.74 });
+    to(58, 68, { celestial: 1 });
+    to(70, 76, { celestial: 0.35 });
+    to(88, 100, { celestial: 0.85 });
+
     /* Textes : calés sur la même tête de lecture que la 3D */
     const y = reduced ? 0 : 26;
     const show = (sel: string, from: number, until: number | null) => {

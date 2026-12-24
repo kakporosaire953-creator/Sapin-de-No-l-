@@ -11,6 +11,8 @@ import {
   VignetteEffect,
 } from "postprocessing";
 import { U } from "./builder";
+import { createCelestial, type CelestialHandle } from "./celestial";
+import { createSanta3D, type SantaHandle } from "./santa";
 import { createEnvironment, createEnvironmentMap, E } from "./environment";
 import { createFoliage } from "./foliage";
 import { createGarlands, G } from "./garlands";
@@ -65,6 +67,10 @@ export class Experience {
   private uSnow = { value: 0 };
   private setHover!: (o: Ornament, v: number) => void;
   private envTarget: THREE.WebGLRenderTarget | null = null;
+  private celestial!: CelestialHandle;
+  private santa!: SantaHandle;
+  private manualAwaken: number | null = null;
+  private awakenTween: gsap.core.Timeline | null = null;
 
   private time = 0;
   private w = 1;
@@ -170,6 +176,10 @@ export class Experience {
     this.scene.add(this.holo.group);
     this.env = createEnvironment(q);
     this.scene.add(this.env.group);
+    this.celestial = createCelestial(q, this.reduced);
+    this.scene.add(this.celestial.group);
+    this.santa = createSanta3D();
+    this.scene.add(this.santa.group);
 
     this.setupPost();
     this.resize();
@@ -367,6 +377,73 @@ export class Experience {
   }
 
   /* ------------------------------------------------------------------ */
+  /* Le Réveil Céleste : déclenchement manuel, par-dessus le récit       */
+  /* ------------------------------------------------------------------ */
+  /**
+   * Joue la chorégraphie complète (fanfare, ondes, fleurs, feux d'artifice).
+   * Retourne false si une séquence est déjà en cours : aucun doublon possible.
+   */
+  playCelestial(onDone: () => void): boolean {
+    if (this.awakenTween || !this.celestial) return false;
+    this.celestial.fanfare(); // geste explicite de l'utilisateur : audio autorisé
+    const proxy = { v: 0 };
+    this.manualAwaken = 0;
+    const dur = this.reduced ? 6 : 13;
+    const tl = gsap.timeline({
+      onComplete: () => {
+        this.awakenTween = null;
+        this.manualAwaken = 1; // le paradis reste éveillé jusqu'au prochain voyage dans le récit
+        onDone();
+      },
+    });
+    tl.to(proxy, {
+      v: 1,
+      duration: dur,
+      ease: "sine.inOut",
+      onUpdate: () => {
+        if (this.manualAwaken !== null) this.manualAwaken = proxy.v;
+      },
+    });
+    const at = (f: number, fn: () => void) => tl.call(fn, undefined, dur * f);
+    at(0.4, () => this.celestial.burst());
+    at(0.56, () => this.celestial.burst());
+    at(0.72, () => this.celestial.burst());
+    at(0.86, () => this.celestial.burst());
+    at(0.97, () => {
+      this.celestial.burst();
+      this.celestial.burst();
+      this.celestial.burst();
+    });
+    this.awakenTween = tl;
+    return true;
+  }
+
+  /** Rend la main au récit piloté par le défilement. */
+  resetCelestial() {
+    this.awakenTween?.kill();
+    this.awakenTween = null;
+    this.manualAwaken = null;
+  }
+
+  setCelestialMuted(muted: boolean) {
+    this.celestial?.setMuted(muted);
+  }
+
+  /** Un feu d'artifice isolé, pour les saluts du maître de cérémonie. */
+  burstCelestial() {
+    this.celestial?.burst();
+  }
+
+  /** Le Père Noël n'entre dans la scène qu'à la fin de l'ouverture théâtrale. */
+  setSantaVisible(v: boolean) {
+    this.santa?.setVisible(v);
+  }
+
+  santaWave() {
+    this.santa?.wave();
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Boucle de rendu                                                      */
   /* ------------------------------------------------------------------ */
   private tick = (_t: number, deltaMs: number) => {
@@ -472,6 +549,8 @@ export class Experience {
     this.env.occluder.scale.setScalar(Math.max(0.001, smooth(s.form, 0.3, 1)));
 
     this.updateCamera(dt);
+    this.celestial?.update(dt, t, this.manualAwaken ?? s.celestial, this.camera, this.look, this.w / this.h, this.focus.amt);
+    this.santa?.update(dt, t, this.camera, this.look, this.w / this.h);
 
     if (this.pickDirty) {
       this.pickDirty = false;
@@ -592,6 +671,8 @@ export class Experience {
 
   dispose() {
     this.stop();
+    this.resetCelestial();
+    this.celestial?.dispose();
     gsap.killTweensOf([this.focus, this.fp, this.fp.look]);
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.scene.traverse((o) => {
