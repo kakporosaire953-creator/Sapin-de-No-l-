@@ -76,7 +76,6 @@ export class Experience {
   private garden: GardenHandle | null = null;
   private gardenComposer: EffectComposer | null = null;
   private gardenMode = false;
-  private pendingGarden = false;
   private dayWeight = { v: 0 };
   private fogDay = new THREE.Color(0xe7d8bc);
   private fillSkyNight = new THREE.Color(0xa9c4e8);
@@ -144,12 +143,33 @@ export class Experience {
     this.scene.fog = new THREE.FogExp2(0x04070c, 0.0085); // brume légère : les faisceaux deviennent perceptibles
     this.dpr = Math.min(window.devicePixelRatio || 1, quality.maxDpr);
     canvas.addEventListener("webglcontextlost", this.onLost);
+    canvas.addEventListener("webglcontextrestored", this.onRestored);
   }
+
+  private disposed = false;
+  private lostTimer: number | null = null;
 
   private onLost = (e: Event) => {
     e.preventDefault();
     this.stop();
-    this.hooks.onLost?.();
+    if (this.lostTimer !== null) window.clearTimeout(this.lostTimer);
+    // Beaucoup de navigateurs restaurent le contexte d'eux-mêmes (onglet
+    // mis en arrière-plan, charge GPU…) : on ne bascule sur la version 2D
+    // que si, après quelques secondes, il n'est toujours pas revenu.
+    this.lostTimer = window.setTimeout(() => {
+      this.lostTimer = null;
+      if (!this.disposed) this.hooks.onLost?.();
+    }, 3500);
+  };
+
+  private onRestored = () => {
+    if (this.lostTimer !== null) {
+      window.clearTimeout(this.lostTimer);
+      this.lostTimer = null;
+    }
+    if (this.disposed) return;
+    this.resize();
+    this.start();
   };
 
   /** Construction par étapes : le navigateur respire entre chacune, la barre de progression est réelle. */
@@ -218,10 +238,6 @@ export class Experience {
     } catch {
       /* la compilation se fera à la volée */
     }
-    if (this.pendingGarden) {
-      this.pendingGarden = false;
-      this.enterGarden();
-    }
     this.tick(0, 16);
     progress(1, "Prêt");
   }
@@ -261,7 +277,7 @@ export class Experience {
     this.w = this.canvas.clientWidth || window.innerWidth;
     this.h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setPixelRatio(this.dpr);
-    this.composer.setSize(this.w, this.h, false);
+    this.composer?.setSize(this.w, this.h, false);
     this.camera.aspect = this.w / this.h;
     this.camera.updateProjectionMatrix();
     this.gardenComposer?.setSize(this.w, this.h, false);
@@ -524,7 +540,6 @@ export class Experience {
   }
 
   exitGarden() {
-    this.pendingGarden = false;
     if (!this.garden) return;
     try {
       this.garden.exit();
@@ -538,7 +553,6 @@ export class Experience {
   /** Repli sûr : abandon du jardin, retour immédiat à la scène principale. */
   private failGarden() {
     this.gardenMode = false;
-    this.pendingGarden = false;
     if (this.gardenComposer) {
       try {
         this.gardenComposer.dispose();
@@ -889,6 +903,11 @@ export class Experience {
   }
 
   dispose() {
+    this.disposed = true;
+    if (this.lostTimer !== null) {
+      window.clearTimeout(this.lostTimer);
+      this.lostTimer = null;
+    }
     this.stop();
     this.resetCelestial();
     this.celestial?.dispose();
@@ -896,6 +915,7 @@ export class Experience {
     this.garden?.dispose();
     gsap.killTweensOf([this.focus, this.fp, this.fp.look]);
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
+    this.canvas.removeEventListener("webglcontextrestored", this.onRestored);
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose?.();

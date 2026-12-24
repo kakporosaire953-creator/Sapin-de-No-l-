@@ -76,6 +76,7 @@ class CelestialAudio {
   private master: GainNode | null = null;
   private comp: DynamicsCompressorNode | null = null;
   private fanfareArmed = false;
+  private lastFanfareAt = -10_000;
   private wet: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private muted = false;
@@ -178,6 +179,9 @@ class CelestialAudio {
   /** Fanfare des quatre anges, accordée sur les seuils de la chorégraphie. */
   fanfare() {
     this.ensure();
+    const now = performance.now();
+    if (now - this.lastFanfareAt < 2500) return; // jamais deux fanfares collées
+    this.lastFanfareAt = now;
     const ctx = this.ctx!;
     const schedule = () => {
       if (!this.ctx) return;
@@ -207,7 +211,7 @@ class CelestialAudio {
 
   /** Petit crépitement lorsqu'un feu d'artifice éclate (si l'audio est déjà ouvert). */
   pop() {
-    if (!this.ctx || !this.master || this.muted) return;
+    if (!this.ctx || !this.master || this.muted || this.ctx.state !== "running") return;
     const now = performance.now();
     if (now - this.lastPop < 160) return;
     this.lastPop = now;

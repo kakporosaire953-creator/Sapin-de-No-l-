@@ -1257,6 +1257,20 @@ export function createGarden(q: Quality, reduced: boolean): GardenHandle {
     dispose: () => {
       gsap.killTweensOf([G, camPos, camTgt]);
       delays.forEach((d) => d.kill());
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose?.();
+        const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+        for (const mat of mats) {
+          for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose();
+          const u = (mat as THREE.ShaderMaterial).uniforms;
+          if (u) for (const v of Object.values(u)) if (v?.value instanceof THREE.Texture) v.value.dispose();
+          mat.dispose();
+        }
+        if ("dispose" in o && typeof (o as { dispose?: unknown }).dispose === "function") {
+          (o as { dispose: () => void }).dispose();
+        }
+      });
     },
   };
 }

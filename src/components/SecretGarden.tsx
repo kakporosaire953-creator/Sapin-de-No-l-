@@ -62,6 +62,28 @@ export function SecretGarden({ open, has3D, phase, onPhase, onReplay, onClose }:
     };
   }, []);
 
+  /* Fermeture par n'importe quel chemin (bouton, Échap, retrait du hash) :
+     la musique du jardin ne doit jamais continuer derrière un jardin fermé. */
+  useEffect(() => {
+    if (!open) {
+      musicRef.current?.stop();
+      setAudioOn(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        musicRef.current?.stop();
+        setAudioOn(false);
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const toggleAudio = () => {

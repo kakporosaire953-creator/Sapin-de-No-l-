@@ -13,17 +13,20 @@ import { SecretGarden } from "./components/SecretGarden";
 import type { GardenClick, GardenPhase } from "./three/garden";
 import sparkleImage from "./assets/sparkle-baubles.jfif";
 
+type GardenApi = {
+  enter: () => void;
+  phase: (p: GardenPhase) => void;
+  replay: () => void;
+  exit: () => void;
+};
+
 export default function App() {
   const [supported, setSupported] = useState(webglAvailable);
   const [gardenOpen, setGardenOpen] = useState(false);
   const [gardenPhase, setGardenPhase] = useState<GardenPhase>("entree");
   const [gardenHas3D, setGardenHas3D] = useState(false);
-  const gardenApi = useRef<{
-    enter: () => void;
-    phase: (p: GardenPhase) => void;
-    replay: () => void;
-    exit: () => void;
-  } | null>(null);
+  const gardenApi = useRef<GardenApi | null>(null);
+  const gardenOpenRef = useRef(false);
   const handleGardenEvent = useCallback((e: GardenClick) => {
     const p: GardenPhase | null = e === "lettre" ? "lettre" : e === "rose" ? "rose" : e === "coeur" ? "coeur" : null;
     if (p) {
@@ -32,18 +35,44 @@ export default function App() {
     }
   }, []);
 
-  /* Route dédiée du jardin secret : #secret-garden (ou #jardin-secret) */
+  useEffect(() => {
+    gardenOpenRef.current = gardenOpen;
+  }, [gardenOpen]);
+
+  /* Fermeture unique du jardin : scène 3D, état React et URL restent synchrones */
+  const closeGarden = useCallback(() => {
+    gardenApi.current?.exit();
+    setGardenOpen(false);
+    gardenOpenRef.current = false;
+    if (location.hash === "#secret-garden" || location.hash === "#jardin-secret") {
+      window.history.pushState(null, "", location.pathname + location.search);
+    }
+  }, []);
+
+  /* Callbacks stables : leur identité ne doit jamais changer, sinon la scène
+     3D (effet dépendant de onLost) serait détruite puis reconstruite à
+     chaque rendu de l'écran du jardin. */
+  const handleLost = useCallback(() => setSupported(false), []);
+  const handleRegisterGarden = useCallback((api: GardenApi) => {
+    gardenApi.current = api;
+    setGardenHas3D(true);
+  }, []);
+
+  /* Route dédiée du jardin secret : #secret-garden (ou #jardin-secret).
+     Retirer le hash referme aussi le jardin (bouton Retour du navigateur). */
   useEffect(() => {
     const check = () => {
       if (location.hash === "#secret-garden" || location.hash === "#jardin-secret") {
         setGardenPhase("entree");
-        setGardenOpen(true);
+        if (!gardenOpenRef.current) setGardenOpen(true);
+      } else if (gardenOpenRef.current) {
+        closeGarden();
       }
     };
     check();
     window.addEventListener("hashchange", check);
     return () => window.removeEventListener("hashchange", check);
-  }, []);
+  }, [closeGarden]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("garden-open", gardenOpen);
@@ -57,11 +86,9 @@ export default function App() {
     <>
       {supported ? (
         <Aether
-          onLost={() => setSupported(false)}
-          onRegisterGarden={(api) => {
-            gardenApi.current = api;
-            setGardenHas3D(true);
-          }}
+          gardenOpen={gardenOpen}
+          onLost={handleLost}
+          onRegisterGarden={handleRegisterGarden}
           onGardenEvent={handleGardenEvent}
         />
       ) : (
@@ -84,27 +111,21 @@ export default function App() {
           setGardenPhase("entree");
           gardenApi.current?.replay();
         }}
-        onClose={() => {
-          gardenApi.current?.exit();
-          setGardenOpen(false);
-        }}
+        onClose={closeGarden}
       />
     </>
   );
 }
 
 function Aether({
+  gardenOpen,
   onLost,
   onRegisterGarden,
   onGardenEvent,
 }: {
+  gardenOpen: boolean;
   onLost: () => void;
-  onRegisterGarden: (api: {
-    enter: () => void;
-    phase: (p: GardenPhase) => void;
-    replay: () => void;
-    exit: () => void;
-  }) => void;
+  onRegisterGarden: (api: GardenApi) => void;
   onGardenEvent: (e: GardenClick) => void;
 }) {
   const stage = useRef<HTMLDivElement>(null);
@@ -137,10 +158,13 @@ function Aether({
     }
   });
   const wasMusicRef = useRef(false);
+  const gardenEnteredRef = useRef(false);
+  const gardenEnterRef = useRef<(() => void) | null>(null);
   const appliedDayRef = useRef(false);
   const burstTimer = useRef<number | null>(null);
   const welcomeTimer = useRef<number | null>(null);
   const paradiseTimer = useRef<number | null>(null);
+  const sleighTimer = useRef<number | null>(null);
 
   /* Scène : créée une fois, hors de l'arbre React */
   useEffect(() => {
@@ -194,12 +218,14 @@ function Aether({
       if (burstTimer.current) window.clearTimeout(burstTimer.current);
       if (welcomeTimer.current) window.clearTimeout(welcomeTimer.current);
       if (paradiseTimer.current) window.clearTimeout(paradiseTimer.current);
+      if (sleighTimer.current) window.clearTimeout(sleighTimer.current);
       detach();
       tale.current?.kill();
       musicRef.current?.dispose();
       musicRef.current = null;
       xp.current?.dispose();
       xp.current = null;
+      delete (window as unknown as { __aether?: unknown }).__aether;
       canvas.remove();
     };
   }, [onLost]);
@@ -268,6 +294,9 @@ function Aether({
     stopAuto.current?.();
     xp.current?.release();
     xp.current?.resetCelestial();
+    // La réf doit suivre l'état : resetCelestial tue la timeline sans
+    // appeler onDone, la phase resterait bloquée à "en cours" pour toujours.
+    celestialPhaseRef.current = "pret";
     setCelestialPhase("pret");
     tale.current?.scrollTo(t);
   }, []);
@@ -284,13 +313,17 @@ function Aether({
     setPlaying(true);
     const atEnd = window.scrollY > document.documentElement.scrollHeight - window.innerHeight - 40;
     if (atEnd) window.scrollTo(0, 0);
-    stopAuto.current =
-      tale.current?.play(() => {
-        stopAuto.current = null;
-        setPlaying(false);
-        setMusicOn(false);
-        musicRef.current?.stop();
-      }) ?? null;
+    const stop = tale.current?.play(() => {
+      stopAuto.current = null;
+      setPlaying(false);
+      setMusicOn(false);
+      musicRef.current?.stop();
+    });
+    if (!stop) {
+      setPlaying(false);
+      return;
+    }
+    stopAuto.current = stop;
   };
 
   /* Le Réveil Céleste : joué automatiquement juste après le lever de
@@ -346,7 +379,8 @@ function Aether({
     if (paradiseTimer.current) window.clearTimeout(paradiseTimer.current);
     paradiseTimer.current = window.setTimeout(() => wakeParadise(true), 1800);
     // Le traîneau passe une première fois, quelques instants après le lever de rideau
-    window.setTimeout(() => xp.current?.playSleigh(), 9000);
+    if (sleighTimer.current) window.clearTimeout(sleighTimer.current);
+    sleighTimer.current = window.setTimeout(() => xp.current?.playSleigh(), 9000);
   }, [wakeParadise]);
 
   const toggleDay = () => {
@@ -372,21 +406,34 @@ function Aether({
      secret, lui, garde sa nuit grâce à :not(.garden-open). */
   useEffect(() => {
     document.documentElement.classList.toggle("day", dayMode);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", dayMode ? "#f6ecdd" : "#2a0207");
   }, [dayMode]);
 
   useEffect(() => {
+    const enter = () => {
+      const engine = xp.current;
+      // Pas encore de moteur (lien direct vers le jardin pendant le
+      // chargement) ou déjà entré : l'effet « ready » plus bas rejouera
+      // l'entrée dès que la scène sera prête.
+      if (!engine || gardenEnteredRef.current) return;
+      gardenEnteredRef.current = true;
+      wasMusicRef.current = musicRef.current?.isPlaying ?? false;
+      if (wasMusicRef.current) {
+        musicRef.current?.stop();
+        setMusicOn(false);
+      }
+      engine.enterGarden();
+    };
+    gardenEnterRef.current = enter;
     onRegisterGarden({
-      enter: () => {
-        wasMusicRef.current = musicRef.current?.isPlaying ?? false;
-        if (wasMusicRef.current) {
-          musicRef.current?.stop();
-          setMusicOn(false);
-        }
-        xp.current?.enterGarden();
-      },
+      enter,
       phase: (p) => xp.current?.gardenPhase(p),
       replay: () => xp.current?.gardenReplay(),
       exit: () => {
+        if (!gardenEnteredRef.current) return;
+        gardenEnteredRef.current = false;
         xp.current?.exitGarden();
         if (wasMusicRef.current) {
           musicRef.current?.start();
@@ -395,14 +442,27 @@ function Aether({
         wasMusicRef.current = false;
       },
     });
+    return () => {
+      if (gardenEnterRef.current === enter) gardenEnterRef.current = null;
+    };
   }, [onRegisterGarden]);
+
+  /* Jardin ouvert avant la fin du chargement (lien direct) : dès que la
+     scène est prête, l'entrée 3D a réellement lieu. */
+  useEffect(() => {
+    if (gardenOpen && ready) gardenEnterRef.current?.();
+  }, [gardenOpen, ready]);
 
 
   const replayReveal = () => {
     if (burstTimer.current) window.clearTimeout(burstTimer.current);
     if (welcomeTimer.current) window.clearTimeout(welcomeTimer.current);
     if (paradiseTimer.current) window.clearTimeout(paradiseTimer.current);
+    if (sleighTimer.current) window.clearTimeout(sleighTimer.current);
     xp.current?.setSantaVisible(false);
+    xp.current?.resetCelestial();
+    celestialPhaseRef.current = "pret";
+    setCelestialPhase("pret");
     setShowWelcome(false);
     setRevealKey((n) => n + 1);
   };
@@ -433,7 +493,7 @@ function Aether({
           onClick={() => go(0)}
           tabIndex={chapter > 0 ? 0 : -1}
           aria-label="AETHER, revenir au début"
-          className={`logo group pointer-events-auto min-w-0 max-w-[58vw] py-1 transition-opacity duration-500 sm:max-w-[46vw] ${chapter > 0 ? "opacity-100" : "opacity-0"}`}
+          className={`logo group min-w-0 max-w-[58vw] py-1 transition-opacity duration-500 sm:max-w-[46vw] ${chapter > 0 ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"}`}
         >
           <svg viewBox="0 0 44 44" className="logo-mark" aria-hidden fill="none">
             {/* Monogramme : le A d'AETHER coiffe le bonnet du Père Noël */}
@@ -472,7 +532,7 @@ function Aether({
       </header>
 
       <div
-        className={`fixed top-[4.7rem] right-4 z-20 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-2 transition-opacity duration-700 md:top-[6.4rem] md:right-10 ${ready && !selected ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`fixed top-[4.7rem] right-4 z-20 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-2 transition-opacity duration-700 md:top-[6.4rem] md:right-10 ${ready && !selected ? "opacity-100" : "controls-off pointer-events-none opacity-0"}`}
       >
         <button
           type="button"

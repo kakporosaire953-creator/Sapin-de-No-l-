@@ -138,6 +138,10 @@ export function GrandReveal({ ready, onDone, onOpeningSound }: Props) {
 
   const skip = () => {
     if (phase === "done") return;
+    // Bloque l'ouverture automatique au même instant : sans cette garde,
+    // le minuteur d'auto-ouverture peut se déclencher pendant le fondu
+    // du « Passer » et relancer le rideau par-dessus.
+    phaseRef.current = "opening";
     tlRef.current?.kill();
     gsap.killTweensOf([
       santaBodyRef.current,
@@ -165,7 +169,9 @@ export function GrandReveal({ ready, onDone, onOpeningSound }: Props) {
     };
   }, []);
 
-  openRef.current = open;
+  useEffect(() => {
+    openRef.current = open;
+  });
 
   return (
     <div
@@ -208,7 +214,14 @@ export function GrandReveal({ ready, onDone, onOpeningSound }: Props) {
       {/* Le Père Noël et sa corde */}
       <div
         ref={santaWrapRef}
+        tabIndex={phase === "waiting" ? 0 : undefined}
         onClick={phase === "waiting" ? () => open() : undefined}
+        onKeyDown={(e) => {
+          if (phase === "waiting" && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            open();
+          }
+        }}
         className={`absolute bottom-[6%] left-[2%] z-20 w-[min(72vw,44svh,350px)] opacity-0 sm:w-[min(42vw,54svh,350px)] ${phase === "waiting" ? "cursor-pointer" : "pointer-events-none"}`}
         role={phase === "waiting" ? "button" : undefined}
         aria-label={phase === "waiting" ? "Ouvrir le rideau avec le Père Noël" : undefined}
@@ -226,7 +239,7 @@ export function GrandReveal({ ready, onDone, onOpeningSound }: Props) {
         type="button"
         onClick={skip}
         disabled={phase === "done"}
-        className="btn-glass absolute top-4 right-4 z-[25] opacity-0 disabled:pointer-events-none md:top-6 md:right-6"
+        className={`btn-glass absolute top-4 right-4 z-[25] opacity-0 disabled:pointer-events-none md:top-6 md:right-6 ${phase === "waiting" ? "" : "pointer-events-none"}`}
       >
         Passer l'ouverture
       </button>

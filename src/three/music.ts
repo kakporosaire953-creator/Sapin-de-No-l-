@@ -202,7 +202,14 @@ export class AetherMusic {
     // Dès que le navigateur débloque le contexte, une cérémonie d'ouverture
     // mise en attente est jouée aussitôt (si elle est encore fraîche).
     void ctx.resume().then(() => this.flushCeremony()).catch(() => undefined);
-    if (this.playing) return;
+    // Déjà en lecture sans délai demandé : rien à faire. Avec un délai
+    // (lever de rideau), on repart de zéro après les anges, même si un
+    // défilement avait lancé le Gloria un instant plus tôt.
+    if (this.playing && delay <= 0) return;
+    if (this.timer !== null) {
+      window.clearInterval(this.timer);
+      this.timer = null;
+    }
     this.playing = true;
     this.nextBeat = 0;
     this.nextTime = ctx.currentTime + 0.15 + delay;
@@ -230,15 +237,19 @@ export class AetherMusic {
     g.setValueAtTime(Math.max(g.value, 0.0001), t);
     g.linearRampToValueAtTime(0.0001, t + 1.2);
     this.fade = window.setTimeout(() => {
-      if (!this.playing) void ctx.suspend();
+      if (!this.playing && this.ctx === ctx) void ctx.suspend().catch(() => undefined);
     }, 1500);
   }
 
   dispose() {
     this.stop();
+    if (this.fade !== null) {
+      window.clearTimeout(this.fade);
+      this.fade = null;
+    }
     const c = this.ctx;
     this.ctx = null;
-    if (c) void c.close();
+    if (c) void c.close().catch(() => undefined);
   }
 
   /**
