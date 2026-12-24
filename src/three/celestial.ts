@@ -159,15 +159,16 @@ class CelestialAudio {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.frequency.value = 1900;
+    lp.frequency.value = 2100;
     lp.Q.value = 0.7;
     g.connect(lp);
     lp.connect(this.comp ?? this.master!);
     lp.connect(this.wet!);
-    for (const det of [1, 1.006]) {
+    for (const det of [0, 6]) {
       const o = ctx.createOscillator();
       o.type = "sawtooth";
-      o.frequency.value = freq * det;
+      o.frequency.value = freq;
+      o.detune.value = det;
       o.connect(g);
       o.start(t);
       o.stop(t + dur + 0.05);
@@ -181,15 +182,16 @@ class CelestialAudio {
     const schedule = () => {
       if (!this.ctx) return;
       this.fanfareArmed = false;
+      // En ré majeur, comme tout le site : l'arpège de la tonique
       const seq: [number, number, number, number][] = [
-        [392.0, 0, 1.1, 0.26], // premier appel
-        [523.25, 1.6, 1.1, 0.26], // deuxième appel
-        [659.25, 3.2, 1.2, 0.28], // les anges inférieurs
-        [783.99, 4.8, 1.4, 0.3],
+        [587.33, 0, 1.1, 0.26], // premier appel (ré5)
+        [739.99, 1.6, 1.1, 0.26], // deuxième appel (fa dièse5)
+        [880.0, 3.2, 1.2, 0.28], // les anges supérieurs (la5)
+        [1174.66, 4.8, 1.4, 0.3], // réponse (ré6)
       ];
       for (const [f, at, d, p] of seq) this.note(f, at, d, p);
-      // Accord final : les quatre trompettes ensemble
-      for (const f of [392.0, 523.25, 659.25, 783.99, 1046.5]) this.note(f, 6.6, 3.2, 0.19);
+      // Accord final : les quatre trompettes ensemble, tonique en ré majeur
+      for (const f of [587.33, 739.99, 880.0, 1174.66, 1479.98]) this.note(f, 6.6, 3.2, 0.19);
     };
     // Sans geste encore donné, le contexte est en pause : les notes sont
     // programmées au moment du déblocage, jamais avant — la fanfare
