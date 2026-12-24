@@ -147,7 +147,16 @@ export class AetherMusic {
     comp.release.value = 0.25;
     this.master = ctx.createGain();
     this.master.gain.value = 0.0001;
-    this.bus.connect(comp).connect(this.master).connect(ctx.destination);
+    this.bus.connect(comp).connect(this.master);
+    // Limiteur final : plafond à -3,5 dB — fort mais sans écrêtage,
+    // donc plus de grésillement même à pleine puissance
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3.5;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 16;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.18;
+    this.master.connect(limiter).connect(ctx.destination);
     // Réverbération douce de cathédrale, mix bas pour garder un son net
     const sr = ctx.sampleRate;
     const len = Math.floor(sr * 2.6);

@@ -74,6 +74,7 @@ function cloudTexture() {
 class CelestialAudio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private comp: DynamicsCompressorNode | null = null;
   private wet: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private muted = false;
@@ -109,13 +110,22 @@ class CelestialAudio {
       window.addEventListener("keydown", unlock, opts);
     }
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -22;
+    this.comp = comp;
+    comp.threshold.value = -16;
     comp.ratio.value = 4;
     comp.attack.value = 0.01;
     comp.release.value = 0.3;
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 1.0;
-    comp.connect(this.master).connect(ctx.destination);
+    comp.connect(this.master);
+    // Limiteur final anti-grésillement, après le master
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3.5;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 16;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.18;
+    this.master.connect(limiter).connect(ctx.destination);
     this.wet = ctx.createGain();
     this.wet.gain.value = 0.5;
     // Réverbération déterministe de cathédrale
@@ -151,7 +161,7 @@ class CelestialAudio {
     lp.frequency.value = 1900;
     lp.Q.value = 0.7;
     g.connect(lp);
-    lp.connect(this.master!);
+    lp.connect(this.comp ?? this.master!);
     lp.connect(this.wet!);
     for (const det of [1, 1.006]) {
       const o = ctx.createOscillator();
@@ -195,7 +205,7 @@ class CelestialAudio {
     const t = ctx.currentTime;
     g.gain.setValueAtTime(0.22, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
-    src.connect(bp).connect(g).connect(this.master);
+    src.connect(bp).connect(g).connect(this.comp ?? this.master);
     src.start(t);
     src.stop(t + 0.35);
   }
