@@ -1,0 +1,415 @@
+@import "tailwindcss";
+@import "@fontsource/zen-antique/latin-400.css";
+@import "@fontsource/zen-kaku-gothic-new/latin-400.css";
+@import "@fontsource/zen-kaku-gothic-new/latin-500.css";
+@import "@fontsource/m-plus-1-code/latin-600.css";
+
+@theme {
+  --color-night: #04070c;
+  --color-ivory: #f8efdd;
+  --color-gold: #f0c677;
+  --color-ember: #ff8a2a;
+  --color-frost: #a5dcff;
+  --font-display: "Zen Antique", "Hiragino Mincho ProN", Georgia, serif;
+  --font-sans: "Zen Kaku Gothic New", "Hiragino Sans", system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-night);
+  color: var(--color-ivory);
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  scrollbar-width: thin;
+  scrollbar-color: #6d5a34 var(--color-night);
+}
+
+html.is-loading {
+  overflow: hidden;
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--color-ember);
+  color: #1c0d02;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ember);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+button {
+  cursor: pointer;
+}
+
+.stage {
+  height: 100vh;
+  height: 100lvh;
+}
+
+.scroll-length {
+  height: 1250vh;
+}
+
+@media (max-width: 767px) {
+  .scroll-length {
+    height: 1000vh;
+  }
+}
+
+/* ---------- Chapitres ---------- */
+.chapter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-shadow: 0 1px 24px rgb(4 7 12 / 0.7);
+  visibility: hidden;
+  opacity: 0;
+}
+
+.chapter-left {
+  padding: 0 52vw 0 7vw;
+}
+
+.chapter-right {
+  padding: 0 7vw 0 61vw;
+}
+
+/* Voile de lisibilité : la scène s'assombrit doucement derrière le texte */
+.chapter-left::before,
+.chapter-right::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to right, rgb(4 7 12 / 0.8), rgb(4 7 12 / 0.5) 30%, transparent 54%);
+}
+
+.chapter-right::before {
+  background: linear-gradient(to left, rgb(4 7 12 / 0.8), rgb(4 7 12 / 0.5) 30%, transparent 50%);
+}
+
+
+
+@media (max-width: 767px), (max-aspect-ratio: 9/10) {
+  .chapter,
+  .chapter-left,
+  .chapter-right {
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 0 1.4rem max(2.2rem, 5svh);
+    text-align: left;
+  }
+
+  .chapter::before {
+    inset: 46% 0 0;
+    background: linear-gradient(to top, rgb(4 7 12 / 0.92) 12%, rgb(4 7 12 / 0.66) 48%, transparent);
+  }
+}
+
+.scroll-thread {
+  position: relative;
+  width: 1px;
+  height: 32px;
+  overflow: hidden;
+  background: rgb(248 239 221 / 0.18);
+}
+
+.scroll-thread::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--color-ember), var(--color-gold));
+  animation: thread 2.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+
+@keyframes thread {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
+
+/* ---------- Verre ---------- */
+.glass-window {
+  background: linear-gradient(155deg, rgb(24 40 44 / 0.5), rgb(7 13 19 / 0.62));
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 246 224 / 0.42),
+    inset 1px 0 0 rgb(255 246 224 / 0.14),
+    inset 0 -1px 0 rgb(240 198 119 / 0.22),
+    inset 0 0 26px rgb(255 240 210 / 0.07),
+    0 26px 70px rgb(0 0 0 / 0.5);
+  animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.glass-lens {
+  backdrop-filter: url(#verre) saturate(1.5) brightness(1.06);
+}
+
+@media (min-width: 768px) {
+  .glass-window {
+    --shift: -50%;
+  }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(calc(var(--shift, 0%) + 22px)) scale(0.98); }
+  to { opacity: 1; transform: translateY(var(--shift, 0%)); }
+}
+
+.fade-in {
+  animation: fade 0.5s ease-out both;
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+.btn-gold,
+.btn-glass,
+.btn-round,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.btn-gold {
+  padding: 0.35rem 1.4rem;
+  color: #1c0d02;
+  background: var(--color-ember);
+  box-shadow: 0 6px 22px rgb(255 138 42 / 0.25);
+}
+
+.btn-gold:hover { background: #ffa14e; }
+
+.btn-glass,
+.btn-round,
+.chip {
+  color: var(--color-ivory);
+  background: rgb(18 30 36 / 0.5);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgb(255 246 224 / 0.26), inset 0 0 0 1px rgb(255 246 224 / 0.1);
+}
+
+.btn-glass { padding: 0.35rem 1.25rem; }
+.btn-round { width: 44px; flex: none; }
+.chip { padding: 0.3rem 1.05rem; }
+
+.btn-glass:hover,
+.btn-round:hover,
+.chip:hover {
+  background: rgb(255 138 42 / 0.2);
+  box-shadow: inset 0 1px 0 rgb(255 246 224 / 0.4), inset 0 0 0 1px rgb(255 138 42 / 0.55);
+}
+
+.btn-gold:active,
+.btn-glass:active,
+.btn-round:active,
+.chip:active { transform: scale(0.97); }
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  max-width: 32rem;
+}
+
+@media (max-width: 767px) {
+  .chips {
+    flex-wrap: nowrap;
+    align-self: stretch;
+    max-width: none;
+    margin-inline: -1.4rem;
+    padding: 2px 1.4rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    pointer-events: auto;
+    touch-action: pan-x pan-y;
+  }
+}
+
+/* Téléphone couché : tout se resserre pour laisser vivre le sapin */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .hero { margin-top: 17svh; }
+  .hero h1 { font-size: 27svh; }
+  .hero p { margin-top: 0.6rem; font-size: 1rem; }
+  .chapter { padding-top: 3.4rem; }
+  .chapter h2 { font-size: clamp(1.5rem, 9.5svh, 2.6rem); }
+  .chapter p { margin-top: 0.6rem; font-size: 1rem; line-height: 1.45; }
+  .chapter > :last-child { margin-top: 0.8rem; }
+  .chips { flex-wrap: nowrap; max-width: 42vw; padding-block: 2px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; touch-action: pan-x pan-y; }
+  .glass-window { width: 21rem; padding: 1.1rem 1.3rem; }
+  .glass-window p { margin-top: 0.4rem; line-height: 1.4; }
+}
+
+/* ---------- Repères ---------- */
+.nav-label { text-shadow: 0 0 14px #04070c, 0 0 6px #04070c; }
+
+.nav-dot {
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  box-shadow: inset 0 0 0 1px rgb(248 239 221 / 0.6);
+  transition: background-color 0.3s, scale 0.3s;
+}
+
+.nav-dot-on {
+  scale: 1.25;
+  background: var(--color-ember);
+  box-shadow: 0 0 14px rgb(255 138 42 / 0.8);
+}
+
+.progress-thread {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  height: 2px;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--color-ember), var(--color-gold));
+}
+
+.tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 25;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  color: var(--color-ivory);
+  background: rgb(6 12 17 / 0.78);
+  box-shadow: inset 0 0 0 1px rgb(255 138 42 / 0.45);
+  font-size: 0.95rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s;
+}
+
+.tooltip-on { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-thread::after,
+  .glass-window,
+  .fade-in { animation-duration: 0.01s; animation-iteration-count: 1; }
+
+  .glass-window { transform: translateY(var(--shift, 0%)); }
+}
+
+/* ---------- Sourcils de séquence ---------- */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 1.1rem;
+  font-family: "M PLUS 1 Code", ui-monospace, monospace;
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--color-ember);
+}
+
+.eyebrow::before {
+  content: "";
+  width: 26px;
+  height: 1px;
+  background: var(--color-ember);
+  box-shadow: 0 0 8px rgb(255 138 42 / 0.8);
+}
+
+/* ---------- Logo ---------- */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.logo-mark {
+  width: 40px;
+  height: 40px;
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  filter: drop-shadow(0 0 12px rgb(255 138 42 / 0.35));
+}
+
+.logo:hover .logo-mark { transform: rotate(90deg); }
+
+.logo-word { text-align: left; }
+
+.logo-word b {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.32rem;
+  line-height: 1.05;
+  letter-spacing: 0.4em;
+  margin-right: -0.4em;
+  color: var(--color-ivory);
+}
+
+.logo-word small {
+  display: block;
+  margin-top: 0.28rem;
+  font-family: "M PLUS 1 Code", ui-monospace, monospace;
+  font-weight: 600;
+  font-size: 0.56rem;
+  letter-spacing: 0.3em;
+  color: var(--color-ember);
+  opacity: 0.92;
+}
+
+/* ---------- Égaliseur (lecture + musique) ---------- */
+.eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  width: 15px;
+  height: 13px;
+}
+
+.eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--color-ember);
+  transform-origin: bottom;
+  animation: eqb 0.9s ease-in-out infinite;
+}
+
+.eq i:nth-child(1) { animation-delay: -0.3s; }
+.eq i:nth-child(3) { animation-delay: -0.6s; }
+
+@keyframes eqb {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+/* ---------- Barre de chargement ---------- */
+.load-bar {
+  background: linear-gradient(90deg, var(--color-ember), var(--color-gold));
+  box-shadow: 0 0 12px rgb(255 138 42 / 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eq i { animation: none; transform: scaleY(0.7); }
+  .logo-mark { transition: none; }
+}
