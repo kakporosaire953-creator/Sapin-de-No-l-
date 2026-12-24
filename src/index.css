@@ -4,7 +4,6 @@
 @import "@fontsource/zen-kaku-gothic-new/latin-500.css";
 @import "@fontsource/m-plus-1-code/latin-600.css";
 @import "@fontsource/cinzel-decorative/latin-400.css";
-@import "@fontsource/cinzel-decorative/latin-700.css";
 @import "@fontsource/great-vibes/latin-400.css";
 
 @theme {
@@ -575,40 +574,82 @@ button {
   .startup-motion { animation: none; }
 }
 
-/* Halo du coffret qui s'ouvre */
-.gift-opening { animation: giftHalo 1s ease-out both; }
-.gift-lid { transition: transform 1s cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: left center; }
-.gift-lid-open { transform: translateY(-90%) rotate(-9deg); }
-
-/* Panneau du cadeau : même verre que l'accueil, mais sans son décalage
-   vertical — il est centré par son conteneur, jamais poussé hors écran */
-html.gift-open { overflow: hidden; }
-.gift-panel {
-  background: linear-gradient(160deg, rgb(255 214 228 / 0.14), rgb(42 2 7 / 0.78) 45%, rgb(18 1 6 / 0.9));
-  backdrop-filter: blur(16px) saturate(1.4);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  box-shadow:
-    inset 0 1px 0 rgb(255 240 246 / 0.25),
-    inset 0 0 0 1px rgb(216 196 154 / 0.35),
-    0 30px 80px rgb(0 0 0 / 0.6);
-  animation: giftRise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-@keyframes giftRise {
-  from { opacity: 0; transform: translateY(16px) scale(0.985); }
-}
-@keyframes giftHalo {
-  0% { filter: brightness(1); }
-  40% { filter: brightness(1.4) saturate(1.25); }
-  100% { filter: brightness(1.18); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .gift-opening { animation: none; }
-  .gift-lid { transition: none; }
-  .gift-panel { animation: none; }
-}
-
 /* Jardin secret ouvert : la page principale ne défile plus derrière */
 html.garden-open { overflow: hidden; }
+
+/* ------------------------------------------------------------------ */
+/* Mode jour : le rouge AETHER s'éclaircit en lumière du jour réel.
+   L'ivoire devient bordeaux profond, l'or s'assombrit pour rester lisible,
+   les voiles de chapitre et les verres deviennent clairs et laiteux.
+   Le jardin secret garde sa nuit : ces règles se suspendent quand il
+   est ouvert (:not(.garden-open)). */
+html.day:not(.garden-open) {
+  --color-night: #f6ecdd;
+  --color-ivory: #431423;
+  --color-gold: #a67c3d;
+  --color-ember: #94682f;
+}
+html.day:not(.garden-open) body { color-scheme: light; }
+html.day:not(.garden-open) .btn-glass {
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.55), rgb(250 214 200 / 0.48) 55%, rgb(255 235 220 / 0.42));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    inset 0 0 0 1px rgb(166 124 61 / 0.4),
+    0 8px 22px rgb(120 40 40 / 0.18);
+}
+html.day:not(.garden-open) .btn-round,
+html.day:not(.garden-open) .chip {
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.62), rgb(252 222 206 / 0.52));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    inset 0 0 0 1px rgb(166 124 61 / 0.45),
+    0 8px 20px rgb(120 40 40 / 0.16);
+}
+html.day:not(.garden-open) .glass-window {
+  background: linear-gradient(155deg, rgb(255 250 244 / 0.8), rgb(250 226 214 / 0.74) 55%, rgb(246 236 221 / 0.82));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    inset 0 0 0 1px rgb(184 140 74 / 0.4),
+    0 24px 60px rgb(120 60 40 / 0.22);
+}
+html.day:not(.garden-open) .liquid-glass {
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.55), rgb(250 226 210 / 0.48) 55%, rgb(255 240 226 / 0.42));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.75),
+    inset 0 0 0 1px rgb(166 124 61 / 0.35),
+    0 12px 32px rgb(120 50 40 / 0.18);
+}
+html.day:not(.garden-open) .chapter { text-shadow: 0 1px 12px rgb(255 252 246 / 0.75); }
+html.day:not(.garden-open) .chapter-left::before {
+  background: linear-gradient(to right, rgb(253 246 235 / 0.88), rgb(253 246 235 / 0.5) 32%, transparent 56%);
+}
+html.day:not(.garden-open) .chapter-right::before {
+  background: linear-gradient(to left, rgb(253 246 235 / 0.88), rgb(253 246 235 / 0.5) 32%, transparent 54%);
+}
+html.day:not(.garden-open) .nav-label { text-shadow: 0 0 10px rgb(255 252 246 / 0.85), 0 0 4px rgb(255 252 246 / 0.8); }
+html.day:not(.garden-open) .tooltip {
+  background: rgb(255 250 242 / 0.94);
+  box-shadow: inset 0 0 0 1px rgb(166 124 61 / 0.5), 0 10px 24px rgb(120 50 40 / 0.2);
+}
+html.day:not(.garden-open) .chapter-dots button {
+  background: rgb(67 20 35 / 0.3);
+  box-shadow: inset 0 0 0 1px rgb(67 20 35 / 0.45);
+}
+html.day:not(.garden-open) .chapter-dots button[aria-current="step"] { background: var(--color-gold); }
+html.day:not(.garden-open) .logo-mark [stroke="#d8c49a"] { stroke: #9a6b32; }
+html.day:not(.garden-open) .gold-text {
+  background: linear-gradient(180deg, #8a5a22 0%, #a67c3d 38%, #7c4d1c 62%, #96682c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+html.day .loader-veil {
+  background-image: linear-gradient(to bottom, rgb(246 231 211 / 0.72), rgb(250 226 205 / 0.32) 45%, rgb(246 236 221 / 0.9));
+}
+@media (max-width: 767px), (max-aspect-ratio: 9/10) {
+  html.day:not(.garden-open) .chapter::before {
+    background: linear-gradient(to top, rgb(253 246 235 / 0.95) 12%, rgb(253 246 235 / 0.52) 48%, transparent);
+  }
+}
 
 /* Papier de la lettre d'amour */
 .letter-paper {
@@ -619,34 +660,6 @@ html.garden-open { overflow: hidden; }
     inset 0 0 60px rgb(112 23 42 / 0.10),
     0 30px 80px rgb(0 0 0 / 0.65);
   font-family: var(--font-sans);
-}
-
-/* Sceau de cire qui se brise et étincelles dorées de l'enveloppe secrète */
-.secret-seal {
-  transform: translate(-50%, -50%) rotate(0deg) scale(1);
-  transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.8s ease;
-}
-.secret-seal-broken {
-  transform: translate(-50%, 34%) rotate(38deg) scale(1.25);
-  opacity: 0.25;
-}
-.secret-spark {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: #ffd98a;
-  box-shadow: 0 0 10px #ffd98a;
-  animation: secretSpark 1.1s ease-out both;
-  pointer-events: none;
-}
-@keyframes secretSpark {
-  from { transform: translateY(0) scale(1); opacity: 1; }
-  to { transform: translateY(-48px) scale(0.3); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .secret-spark { animation: none; }
-  .secret-seal { transition: none; }
 }
 
 /* ---------- Chargement ---------- */

@@ -9,7 +9,6 @@ interface Props {
   onFamily: (f: Family) => void;
   onExplore: () => void;
   onRestart: () => void;
-  onGift: () => void;
 }
 
 const side = "chapter chapter-left";
@@ -24,7 +23,7 @@ const Eyebrow = ({ children }: { children: string }) => (
 );
 
 /** Textes du récit. Leur apparition est pilotée par la timeline GSAP (voir story/timeline.ts). */
-export function Story({ root, ready, dimmed, onFamily, onExplore, onRestart, onGift }: Props) {
+export function Story({ root, ready, dimmed, onFamily, onExplore, onRestart }: Props) {
   return (
     <main
       ref={root}
@@ -121,12 +120,9 @@ export function Story({ root, ready, dimmed, onFamily, onExplore, onRestart, onG
           La magie de&nbsp;Noël prend&nbsp;vie.
         </h2>
         <p data-line className="mt-6 text-[1.05rem] text-ivory/85">
-          Avant de partir, un cadeau t'attend.
+          La magie continue de briller, encore et encore.
         </p>
         <div data-line className="mt-7 flex flex-wrap gap-3 md:mt-10">
-          <button type="button" data-ui onClick={onGift} className="btn-gold pointer-events-auto">
-            Mon cadeau
-          </button>
           <button type="button" data-ui onClick={onExplore} className="btn-glass pointer-events-auto">
             Explorer les ornements
           </button>
