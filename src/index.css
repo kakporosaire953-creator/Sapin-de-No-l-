@@ -577,6 +577,9 @@ button {
 /* Jardin secret ouvert : la page principale ne défile plus derrière */
 html.garden-open { overflow: hidden; }
 
+/* Grappe de commandes masquée : aucun bouton invisible ne doit rester cliquable */
+.controls-off button { pointer-events: none !important; }
+
 /* ------------------------------------------------------------------ */
 /* Mode jour : le rouge AETHER s'éclaircit en lumière du jour réel.
    L'ivoire devient bordeaux profond, l'or s'assombrit pour rester lisible,

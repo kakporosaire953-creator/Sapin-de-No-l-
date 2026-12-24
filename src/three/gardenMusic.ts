@@ -85,7 +85,15 @@ export class GardenMusic {
     comp.release.value = 0.3;
     this.master = ctx.createGain();
     this.master.gain.value = 0.0001;
-    this.bus.connect(comp).connect(this.master).connect(ctx.destination);
+    this.bus.connect(comp).connect(this.master);
+    // Limiteur final, comme sur le site : plafond à -3,5 dB, jamais d'écrêtage
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3.5;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 16;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.18;
+    this.master.connect(limiter).connect(ctx.destination);
     const sr = ctx.sampleRate;
     const len = Math.floor(sr * 2.8);
     const buf = ctx.createBuffer(2, len, sr);
@@ -147,15 +155,19 @@ export class GardenMusic {
     g.setValueAtTime(Math.max(g.value, 0.0001), t);
     g.linearRampToValueAtTime(0.0001, t + 1.1);
     this.fade = window.setTimeout(() => {
-      if (!this.playing) void ctx.suspend();
+      if (!this.playing && this.ctx === ctx) void ctx.suspend().catch(() => undefined);
     }, 1400);
   }
 
   dispose() {
     this.stop();
+    if (this.fade !== null) {
+      window.clearTimeout(this.fade);
+      this.fade = null;
+    }
     const c = this.ctx;
     this.ctx = null;
-    if (c) void c.close();
+    if (c) void c.close().catch(() => undefined);
   }
 
   private schedule() {

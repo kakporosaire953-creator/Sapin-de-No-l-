@@ -201,6 +201,7 @@ export function createStory(root: HTMLElement, scroller: HTMLElement, reduced: b
   sampleCamera(0);
   const max = () => ScrollTrigger.maxScroll(window);
   let auto: gsap.core.Tween | null = null;
+  let playStop: (() => void) | null = null;
 
   return {
     timeline: tl,
@@ -214,17 +215,24 @@ export function createStory(root: HTMLElement, scroller: HTMLElement, reduced: b
     play(onEnd) {
       const left = 1 - window.scrollY / max();
       const stop = () => {
+        if (playStop === stop) playStop = null;
         auto?.kill();
         auto = null;
         for (const e of ["wheel", "touchstart", "keydown"]) window.removeEventListener(e, stop);
         onEnd();
       };
+      playStop = stop;
       auto = gsap.to(window, { scrollTo: { y: max(), autoKill: false }, duration: Math.max(2, left * 78), ease: "none", overwrite: true, onComplete: stop });
       for (const e of ["wheel", "touchstart", "keydown"]) window.addEventListener(e, stop, { passive: true });
       return stop;
     },
     kill() {
       auto?.kill();
+      auto = null;
+      if (playStop) {
+        for (const e of ["wheel", "touchstart", "keydown"]) window.removeEventListener(e, playStop);
+        playStop = null;
+      }
       ctx.revert();
     },
   };
