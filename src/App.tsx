@@ -133,10 +133,14 @@ function Aether({ onLost }: { onLost: () => void }) {
     };
     window.addEventListener("scroll", departMusique, { passive: true, once: true });
     window.addEventListener("pointerdown", reprendreMusique, { passive: true });
+    window.addEventListener("wheel", reprendreMusique, { passive: true });
+    window.addEventListener("touchstart", reprendreMusique, { passive: true });
     window.addEventListener("keydown", reprendreMusique);
     return () => {
       window.removeEventListener("scroll", departMusique);
       window.removeEventListener("pointerdown", reprendreMusique);
+      window.removeEventListener("wheel", reprendreMusique);
+      window.removeEventListener("touchstart", reprendreMusique);
       window.removeEventListener("keydown", reprendreMusique);
     };
   }, []);

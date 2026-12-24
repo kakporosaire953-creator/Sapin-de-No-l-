@@ -100,8 +100,8 @@ export class AetherMusic {
       const at = bar * 4;
       const { chord, root } = BARS[bar];
       // Nappe de cordes et basse continue
-      this.events.push({ beat: at, kind: 1, midi: 0, dur: 4, chord, vel: 0.03 });
-      this.events.push({ beat: at, kind: 2, midi: root, dur: 4, vel: 0.06 });
+      this.events.push({ beat: at, kind: 1, midi: 0, dur: 4, chord, vel: 0.038 });
+      this.events.push({ beat: at, kind: 2, midi: root, dur: 4, vel: 0.072 });
       // Continuo en arpèges : la pulsation baroque, très douce
       const arp = [0, 1, 2, 1, 0, 1, 2, 1];
       for (let step = 0; step < 8; step++) {
@@ -110,19 +110,19 @@ export class AetherMusic {
           kind: 5,
           midi: chord[arp[step]] + 12,
           dur: 0.5,
-          vel: step % 2 === 0 ? 0.02 : 0.014,
+          vel: step % 2 === 0 ? 0.026 : 0.018,
         });
       }
       // Mélodie des cieux
       let acc = 0;
       for (const [midi, beats] of MELODY[bar]) {
-        const vel = beats >= 2 ? 0.105 : 0.09;
+        const vel = beats >= 2 ? 0.15 : 0.13;
         this.events.push({ beat: at + acc, kind: 0, midi, dur: beats, vel });
         acc += beats;
       }
       // Appels de trompettes du ritornello, discrets dans le fond ambiant
       for (const [midi, off, dur] of TRUMPETS[bar] ?? []) {
-        this.events.push({ beat: at + off, kind: 4, midi, dur, vel: 0.05 });
+        this.events.push({ beat: at + off, kind: 4, midi, dur, vel: 0.075 });
       }
       // Étincelles de cloches aux respirations de la phrase
       if (bar === 7) this.events.push({ beat: at, kind: 3, midi: 86, dur: 1, vel: 0.014 });
@@ -199,7 +199,7 @@ export class AetherMusic {
     const t = ctx.currentTime;
     g.cancelScheduledValues(t);
     g.setValueAtTime(Math.max(g.value, 0.0001), t);
-    g.linearRampToValueAtTime(0.55, t + 1.6);
+    g.linearRampToValueAtTime(0.62, t + 1.6);
     this.timer = window.setInterval(() => this.schedule(), 25);
     this.schedule();
   }
@@ -305,7 +305,7 @@ export class AetherMusic {
       [78, 2.03, 0.7, 0.115],
     ];
     for (const [midi, off, dur, vel] of fanfare) this.trumpet(startT + off, midi, dur, vel, cg);
-    for (const midi of [62, 66, 69, 74, 78]) this.trumpet(startT + 2.95, midi, 2.6, 0.055, cg);
+    for (const midi of [62, 66, 69, 74, 78]) this.trumpet(startT + 2.95, midi, 2.6, 0.07, cg);
 
     // — Douce mélodie des cieux qui traverse la fanfare
     const melody: [number, number, number, number][] = [
