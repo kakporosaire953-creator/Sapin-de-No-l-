@@ -297,14 +297,14 @@ function Aether({
      rideau, et rejouable à tout moment depuis son bouton. La phase est
      suivie dans une réf pour que le minuteur automatique (posé dans
      handleRevealDone) ne lise jamais une valeur périmée. */
-  const wakeParadise = useCallback(() => {
+  const wakeParadise = useCallback((auto = false) => {
     if (celestialPhaseRef.current === "en cours") return;
     celestialPhaseRef.current = "en cours";
     setCelestialPhase("en cours");
     const ok = xp.current?.playCelestial(() => {
       celestialPhaseRef.current = "terminé";
       setCelestialPhase("terminé");
-    });
+    }, !auto);
     if (!ok) {
       celestialPhaseRef.current = "pret";
       setCelestialPhase("pret");
@@ -323,7 +323,11 @@ function Aether({
     try {
       const musique = musicRef.current ??= new AetherMusic();
       autoMusicTried.current = true;
-      musique.start();
+      // Les anges ouvrent le rideau en sonnant la fanfare ; les
+      // applaudissements suivent, et le Gloria ambiant ne démarre
+      // qu'après leur appel.
+      xp.current?.celestialFanfare();
+      musique.start(5.2);
       setMusicOn(true);
       musique.playOpeningCeremony();
     } catch {
@@ -337,10 +341,10 @@ function Aether({
     xp.current?.setSantaVisible(true);
     if (burstTimer.current) window.clearTimeout(burstTimer.current);
     burstTimer.current = window.setTimeout(() => xp.current?.burstCelestial(), 1200);
-    // Le paradis s'éveille tout seul après le lever de rideau : les anges
-    // sonnent la fanfare dès que la cérémonie d'ouverture s'achève.
+    // Le paradis visuel s'éveille tout seul après le lever de rideau (la
+    // fanfare des anges a déjà sonné à l'ouverture : auto, pas de doublon).
     if (paradiseTimer.current) window.clearTimeout(paradiseTimer.current);
-    paradiseTimer.current = window.setTimeout(() => wakeParadise(), 1800);
+    paradiseTimer.current = window.setTimeout(() => wakeParadise(true), 1800);
     // Le traîneau passe une première fois, quelques instants après le lever de rideau
     window.setTimeout(() => xp.current?.playSleigh(), 9000);
   }, [wakeParadise]);
@@ -508,7 +512,7 @@ function Aether({
         <button
           type="button"
           data-ui
-          onClick={wakeParadise}
+          onClick={() => wakeParadise()}
           disabled={celestialPhase === "en cours"}
           className="btn-gold btn-round pointer-events-auto disabled:cursor-wait disabled:opacity-70"
           aria-label={

@@ -561,9 +561,11 @@ export class Experience {
    * Joue la chorégraphie complète (fanfare, ondes, fleurs, feux d'artifice).
    * Retourne false si une séquence est déjà en cours : aucun doublon possible.
    */
-  playCelestial(onDone: () => void): boolean {
+  playCelestial(onDone: () => void, withFanfare = true): boolean {
     if (this.awakenTween || !this.celestial) return false;
-    this.celestial.fanfare(); // geste explicite de l'utilisateur : audio autorisé
+    // Au lever de rideau, les anges ont déjà sonné : le paradis automatique
+    // ne rejoue pas la fanfare (withFanfare=false), le bouton, si.
+    if (withFanfare) this.celestial.fanfare();
     const proxy = { v: 0 };
     this.manualAwaken = 0;
     const dur = this.reduced ? 6 : 13;
@@ -610,6 +612,11 @@ export class Experience {
   /** Un feu d'artifice isolé, pour les saluts du maître de cérémonie. */
   burstCelestial() {
     this.celestial?.burst();
+  }
+
+  /** Les anges sonnent la fanfare (lever de rideau). */
+  celestialFanfare() {
+    this.celestial?.fanfare();
   }
 
   /** Le Père Noël n'entre dans la scène qu'à la fin de l'ouverture théâtrale. */

@@ -75,6 +75,7 @@ class CelestialAudio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private comp: DynamicsCompressorNode | null = null;
+  private fanfareArmed = false;
   private wet: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private muted = false;
@@ -176,16 +177,30 @@ class CelestialAudio {
   /** Fanfare des quatre anges, accordée sur les seuils de la chorégraphie. */
   fanfare() {
     this.ensure();
-    void this.ctx!.resume();
-    const seq: [number, number, number, number][] = [
-      [392.0, 0, 1.1, 0.26], // premier appel
-      [523.25, 1.6, 1.1, 0.26], // deuxième appel
-      [659.25, 3.2, 1.2, 0.28], // les anges inférieurs
-      [783.99, 4.8, 1.4, 0.3],
-    ];
-    for (const [f, at, d, p] of seq) this.note(f, at, d, p);
-    // Accord final : les quatre trompettes ensemble
-    for (const f of [392.0, 523.25, 659.25, 783.99, 1046.5]) this.note(f, 6.6, 3.2, 0.19);
+    const ctx = this.ctx!;
+    const schedule = () => {
+      if (!this.ctx) return;
+      this.fanfareArmed = false;
+      const seq: [number, number, number, number][] = [
+        [392.0, 0, 1.1, 0.26], // premier appel
+        [523.25, 1.6, 1.1, 0.26], // deuxième appel
+        [659.25, 3.2, 1.2, 0.28], // les anges inférieurs
+        [783.99, 4.8, 1.4, 0.3],
+      ];
+      for (const [f, at, d, p] of seq) this.note(f, at, d, p);
+      // Accord final : les quatre trompettes ensemble
+      for (const f of [392.0, 523.25, 659.25, 783.99, 1046.5]) this.note(f, 6.6, 3.2, 0.19);
+    };
+    // Sans geste encore donné, le contexte est en pause : les notes sont
+    // programmées au moment du déblocage, jamais avant — la fanfare
+    // sonnera dès le premier geste, en entier et dans le bon ordre.
+    if (ctx.state === "running") schedule();
+    else if (!this.fanfareArmed) {
+      this.fanfareArmed = true;
+      void ctx.resume().then(schedule).catch(() => {
+        this.fanfareArmed = false;
+      });
+    }
   }
 
   /** Petit crépitement lorsqu'un feu d'artifice éclate (si l'audio est déjà ouvert). */

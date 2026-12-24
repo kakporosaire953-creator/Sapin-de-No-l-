@@ -13,8 +13,8 @@
  * fondu de grille, sans jamais s'arrêter tant que le son est actif.
  *
  * `playOpeningCeremony()` joue la séquence du lever de rideau :
- * applaudissements de la salle, fanfare de trompettes, puis douce mélodie
- * des cieux — par-dessus laquelle le fond ambiant du Gloria prend le relais.
+ * applaudissements de la salle et douce mélodie des cieux, pendant que les
+ * anges sonnent leur fanfare — le fond ambiant du Gloria démarre ensuite.
  * Si le navigateur exige encore un geste, la cérémonie attend et sera
  * jouée dès le déblocage (dans un délai raisonnable), jamais en retard.
  */
@@ -189,8 +189,10 @@ export class AetherMusic {
     return this.ctx?.state === "suspended";
   }
 
-  /** À appeler depuis un geste utilisateur (clic sur « Lecture automatique »). */
-  start() {
+  /** À appeler depuis un geste utilisateur (clic sur « Lecture automatique »).
+      `delay` retarde le démarrage du fond ambiant (temps audio) : au lever
+      de rideau, les anges sonnent d'abord, le Gloria suit après. */
+  start(delay = 0) {
     this.ensure();
     const ctx = this.ctx!;
     if (this.fade !== null) {
@@ -203,12 +205,12 @@ export class AetherMusic {
     if (this.playing) return;
     this.playing = true;
     this.nextBeat = 0;
-    this.nextTime = ctx.currentTime + 0.15;
+    this.nextTime = ctx.currentTime + 0.15 + delay;
     const g = this.master.gain;
     const t = ctx.currentTime;
     g.cancelScheduledValues(t);
     g.setValueAtTime(Math.max(g.value, 0.0001), t);
-    g.linearRampToValueAtTime(1.05, t + 1.6);
+    g.linearRampToValueAtTime(1.05, t + delay + 1.6);
     this.timer = window.setInterval(() => this.schedule(), 25);
     this.schedule();
   }
@@ -303,20 +305,9 @@ export class AetherMusic {
       this.clap(at, 0.05 + rand() * 0.04, 260 + rand() * 160, 0.7 + rand() * 0.2, cg);
     }
 
-    // — Fanfare de trompettes en ré majeur : l'appel, puis l'accord final
-    const fanfare: [number, number, number, number][] = [
-      [62, 0.12, 0.22, 0.1],
-      [66, 0.36, 0.22, 0.1],
-      [69, 0.6, 0.22, 0.105],
-      [74, 0.84, 0.55, 0.12],
-      [69, 1.55, 0.22, 0.09],
-      [74, 1.79, 0.22, 0.1],
-      [78, 2.03, 0.7, 0.115],
-    ];
-    for (const [midi, off, dur, vel] of fanfare) this.trumpet(startT + off, midi, dur, vel, cg);
-    for (const midi of [62, 66, 69, 74, 78]) this.trumpet(startT + 2.95, midi, 2.6, 0.07, cg);
+    // (Les trompettes sont celles des anges : fanfare céleste, à l'ouverture.)
 
-    // — Douce mélodie des cieux qui traverse la fanfare
+    // — Douce mélodie des cieux qui traverse l'appel des anges
     const melody: [number, number, number, number][] = [
       [78, 1.2, 1.0, 0.1],
       [76, 2.25, 0.9, 0.095],
