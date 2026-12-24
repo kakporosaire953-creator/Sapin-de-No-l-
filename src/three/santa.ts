@@ -221,10 +221,16 @@ export function createSanta3D(): SantaHandle {
       const halfH = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * depth;
       const halfW = Math.max(1, halfH * aspect);
       const portrait = aspect < 0.9;
-      const targetH = portrait ? 0.27 : 0.31;
+      // Plus vers le sapin que l'ange inférieur gauche, pour que les deux
+      // silhouettes se lisent sans se chevaucher, sur tous les écrans.
+      const targetH = portrait ? 0.22 : 0.26;
       const scale = (targetH * 2 * halfH) / 3.95;
-      const xExtent = halfW * (portrait ? 0.72 : 0.8);
-      const yExtent = halfH * (portrait ? 0.6 : 0.64);
+      const bodyHalf = 0.82 * scale;
+      const xExtent = Math.min(
+        halfW * (portrait ? 0.56 : 0.52),
+        Math.max(0, halfW - bodyHalf * 1.06),
+      );
+      const yExtent = halfH * (portrait ? 0.55 : 0.58);
       tmp.copy(cam.position);
       tmp.x += -e[8] * depth - e[0] * xExtent + e[4] * -yExtent;
       tmp.y += -e[9] * depth - e[1] * xExtent + e[5] * -yExtent;

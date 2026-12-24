@@ -68,10 +68,12 @@ export function GrandReveal({ ready, onDone }: Props) {
   const ropeRef = useRef<SVGGElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLDivElement>(null);
-  const ctaRef = useRef<HTMLButtonElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
   const doneCalled = useRef(false);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
+  const phaseRef = useRef(phase);
+  const openRef = useRef<(fromAuto?: boolean) => void>(() => {});
+  const audioUnlockedRef = useRef(false);
 
   const done = phase === "done";
   const k = reduced ? 0.22 : 1; // facteur de durée pour le mode réduit
@@ -82,7 +84,25 @@ export function GrandReveal({ ready, onDone }: Props) {
     onDone();
   };
 
-  /* Entrée du Père Noël lorsque la scène est prête derrière le rideau */
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+
+  /* L'audio n'est débloqué qu'après un vrai geste de l'utilisateur */
+  useEffect(() => {
+    const unlock = () => {
+      audioUnlockedRef.current = true;
+    };
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  /* Entrée du Père Noël lorsque la scène est prête derrière le rideau,
+     puis le rideau s'ouvre tout seul, comme au théâtre. */
   useEffect(() => {
     if (!ready) return;
     const tl = gsap.timeline();
@@ -107,9 +127,13 @@ export function GrandReveal({ ready, onDone }: Props) {
       { rotation: reduced ? 0 : 5, duration: 2.2, yoyo: true, repeat: -1, ease: "sine.inOut" },
       0.6 * k,
     );
-    tl.fromTo([titleRef.current, ctaRef.current, skipRef.current], { opacity: 0 }, { opacity: 1, duration: 0.8 * k }, 0.9 * k);
+    tl.fromTo([titleRef.current, skipRef.current], { opacity: 0 }, { opacity: 1, duration: 0.8 * k }, 0.9 * k);
+    const auto = window.setTimeout(() => {
+      if (phaseRef.current === "waiting") openRef.current(true);
+    }, 2300 * k);
     return () => {
       tl.kill();
+      window.clearTimeout(auto);
     };
   }, [ready, reduced, k]);
 
@@ -118,10 +142,12 @@ export function GrandReveal({ ready, onDone }: Props) {
     setPhase("done");
   };
 
-  const open = () => {
-    if (phase !== "waiting") return;
+  const open = (fromAuto = false) => {
+    if (phaseRef.current !== "waiting") return;
+    phaseRef.current = "opening";
     setPhase("opening");
-    playBell();
+    // La clochette ne sonne que si l'utilisateur a déjà débloqué l'audio par un geste
+    if (!fromAuto || audioUnlockedRef.current) playBell();
     gsap.killTweensOf([santaBodyRef.current, headRef.current, armRef.current]);
     tlRef.current?.kill();
     const tl = gsap.timeline({
@@ -137,7 +163,7 @@ export function GrandReveal({ ready, onDone }: Props) {
     tl.to(panelRRef.current, { scaleX: 0.15, duration: 3.1 * k, ease: "power2.inOut" }, 0.48 * k);
     tl.to(valanceRef.current, { yPercent: -34, duration: 3.1 * k, ease: "power2.inOut" }, 0.4 * k);
     tl.to(glowRef.current, { opacity: 0.95, scale: 1.18, duration: 2.4 * k, ease: "sine.out" }, 0.55 * k);
-    tl.to([titleRef.current, ctaRef.current, skipRef.current], { opacity: 0, duration: 0.5 * k }, 0.1 * k);
+    tl.to([titleRef.current, skipRef.current], { opacity: 0, duration: 0.5 * k }, 0.1 * k);
     tl.to(santaWrapRef.current, { x: -28, duration: 1.3 * k, ease: "power2.out" }, 0.4 * k);
     tl.to(santaBodyRef.current, { rotation: -4, duration: 1.1 * k, ease: "power2.out" }, 0.4 * k);
     tl.to(ropeRef.current, { x: -22, y: 12, duration: 1.1 * k, ease: "power2.out" }, 0.4 * k);
@@ -170,7 +196,7 @@ export function GrandReveal({ ready, onDone }: Props) {
     ]);
     const tl = gsap.timeline({ onComplete: finishNow });
     tlRef.current = tl;
-    tl.to([panelLRef.current, panelRRef.current, valanceRef.current, titleRef.current, ctaRef.current, skipRef.current], {
+    tl.to([panelLRef.current, panelRRef.current, valanceRef.current, titleRef.current, skipRef.current], {
       opacity: 0,
       duration: 0.55 * k,
     }, 0);
@@ -183,6 +209,8 @@ export function GrandReveal({ ready, onDone }: Props) {
       tlRef.current?.kill();
     };
   }, []);
+
+  openRef.current = open;
 
   return (
     <div
@@ -219,14 +247,14 @@ export function GrandReveal({ ready, onDone }: Props) {
       {/* Message d'ouverture, au centre du rideau */}
       <div ref={titleRef} className="pointer-events-none absolute inset-x-0 top-[19svh] z-[16] px-6 text-center opacity-0">
         <p className="gold-text font-script text-[clamp(3rem,9vw,6.5rem)] leading-none">Aether</p>
-        <p className="mt-3 text-[0.8rem] font-medium tracking-[0.42em] text-gold uppercase">La magie de Noël prend vie</p>
+        <p className="mx-auto mt-3 max-w-[22rem] text-[0.72rem] leading-relaxed font-medium tracking-[0.28em] text-gold uppercase sm:max-w-none sm:text-[0.8rem] sm:tracking-[0.42em]">La magie de Noël prend vie</p>
       </div>
 
       {/* Le Père Noël et sa corde */}
       <div
         ref={santaWrapRef}
-        onClick={phase === "waiting" ? open : undefined}
-        className={`absolute bottom-[6%] left-[2%] z-20 w-[min(72vw,350px)] opacity-0 sm:w-[min(42vw,350px)] ${phase === "waiting" ? "cursor-pointer" : "pointer-events-none"}`}
+        onClick={phase === "waiting" ? () => open() : undefined}
+        className={`absolute bottom-[6%] left-[2%] z-20 w-[min(72vw,44svh,350px)] opacity-0 sm:w-[min(42vw,54svh,350px)] ${phase === "waiting" ? "cursor-pointer" : "pointer-events-none"}`}
         role={phase === "waiting" ? "button" : undefined}
         aria-label={phase === "waiting" ? "Ouvrir le rideau avec le Père Noël" : undefined}
       >
@@ -237,16 +265,7 @@ export function GrandReveal({ ready, onDone }: Props) {
         />
       </div>
 
-      {/* Commandes de l'ouverture */}
-      <button
-        ref={ctaRef}
-        type="button"
-        onClick={open}
-        disabled={phase !== "waiting"}
-        className="btn-gold absolute bottom-[6svh] left-1/2 z-[25] -translate-x-1/2 px-8 opacity-0 disabled:pointer-events-none"
-      >
-        Ouvrir le rideau
-      </button>
+      {/* Commandes de l'ouverture : le rideau s'ouvre seul, on peut seulement le passer */}
       <button
         ref={skipRef}
         type="button"

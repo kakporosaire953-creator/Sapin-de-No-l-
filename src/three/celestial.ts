@@ -976,8 +976,6 @@ export function createCelestial(quality: Quality, reduced: boolean): CelestialHa
     cam.updateMatrixWorld();
     const e = cam.matrixWorld.elements;
     const dist = Math.max(4, cam.position.distanceTo(look));
-    const halfH = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * dist;
-    const halfW = Math.max(1.2, halfH * aspect);
     const portrait = aspect < 0.9;
     const focusFade = 1 - focus * 0.88;
 
@@ -989,27 +987,37 @@ export function createCelestial(quality: Quality, reduced: boolean): CelestialHa
       angel.vis = damp(angel.vis, wantVis, 4, dt);
       angel.root.visible = angel.vis > 0.04;
 
-      const xExtent = halfW * (portrait ? 0.88 : 0.8) * (1 + (1 - angel.vis) * 0.3);
-      const yExtent = halfH * (portrait ? 0.66 : 0.64) * (1 + (1 - angel.vis) * 0.3);
-      tmpV.set(look.x, look.y, look.z);
-      // avant (e[8..10] est l'axe arrière de la caméra) de 2.2 unités au delà du sujet
-      tmpV.x -= e[8] * 2.2; tmpV.y -= e[9] * 2.2; tmpV.z -= e[10] * 2.2;
-      tmpV.x += e[0] * angel.sx * xExtent + e[4] * angel.sy * yExtent;
-      tmpV.y += e[1] * angel.sx * xExtent + e[5] * angel.sy * yExtent;
-      tmpV.z += e[2] * angel.sx * xExtent + e[6] * angel.sy * yExtent;
-      tmpV.y += Math.sin(time * 0.8 + angel.phase) * 0.06;
-      if (angel.sy < 0) {
-        // Les anges inférieurs flottent juste au-dessus du jardin, jamais sous le sol
-        const sEst =
-          THREE.MathUtils.clamp(dist / 19, 0.6, 1.22) * (portrait ? 0.6 : 0.68) * (0.55 + 0.45 * angel.vis);
-        tmpV.y = Math.max(tmpV.y, 1.62 * sEst + 0.12);
-      }
-      angel.root.position.copy(tmpV);
-
       const baseScale =
         THREE.MathUtils.clamp(dist / 19, 0.6, 1.22) *
         (portrait ? 0.6 : 0.68) *
         (0.55 + 0.45 * angel.vis);
+
+      // Cadre commun aux quatre anges : la marge est calculée au bord de leurs
+      // ailes, à la profondeur réelle des anges, pour qu'aucune aile ne soit
+      // coupée au hasard sur mobile, tablette ou grand écran.
+      const depth = dist + 2.2;
+      const halfHD = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * depth;
+      const halfWD = Math.max(1.2, halfHD * aspect);
+      const wingHalf = 2.75 * baseScale;
+      const fadeOut = 1 + (1 - angel.vis) * 0.3;
+      let xOff = halfWD * (portrait ? 0.86 : 0.8) * fadeOut;
+      let yOff = halfHD * 0.62 * fadeOut;
+      xOff = Math.min(xOff, Math.max(0, halfWD - wingHalf * 1.03));
+      if (angel.sy > 0) {
+        yOff = Math.min(yOff, Math.max(0, halfHD * 0.99 - 3.15 * baseScale));
+      }
+      tmpV.set(look.x, look.y, look.z);
+      // avant (e[8..10] est l'axe arrière de la caméra) de 2.2 unités au delà du sujet
+      tmpV.x -= e[8] * 2.2; tmpV.y -= e[9] * 2.2; tmpV.z -= e[10] * 2.2;
+      tmpV.x += e[0] * angel.sx * xOff + e[4] * angel.sy * yOff;
+      tmpV.y += e[1] * angel.sx * xOff + e[5] * angel.sy * yOff;
+      tmpV.z += e[2] * angel.sx * xOff + e[6] * angel.sy * yOff;
+      tmpV.y += Math.sin(time * 0.8 + angel.phase) * 0.06;
+      if (angel.sy < 0) {
+        // Les anges inférieurs flottent juste au-dessus du jardin, jamais sous le sol
+        tmpV.y = Math.max(tmpV.y, 1.62 * baseScale + 0.12);
+      }
+      angel.root.position.copy(tmpV);
       angel.root.scale.setScalar(baseScale);
       angel.root.lookAt(tmpTarget);
       angel.root.rotateY(Math.sin(time * 0.21 + angel.phase) * 0.045);

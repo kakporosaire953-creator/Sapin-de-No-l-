@@ -8,7 +8,7 @@
 @import "@fontsource/great-vibes/latin-400.css";
 
 @theme {
-  --color-night: #05080d;
+  --color-night: #2a0207;
   --color-ivory: #f5efe3;
   --color-gold: #d8c49a;
   --color-ember: #c9a86a;
@@ -145,14 +145,37 @@ button {
 
 /* ---------- Verre ---------- */
 .glass-window {
-  background: linear-gradient(155deg, rgb(18 28 32 / 0.82), rgb(6 11 16 / 0.88));
-  backdrop-filter: blur(12px) saturate(1.25);
-  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  background: linear-gradient(155deg, rgb(255 214 228 / 0.16), rgb(42 2 7 / 0.72) 42%, rgb(18 1 6 / 0.84));
+  backdrop-filter: blur(14px) saturate(1.45);
+  -webkit-backdrop-filter: blur(14px) saturate(1.45);
   box-shadow:
-    inset 0 1px 0 rgb(245 239 227 / 0.18),
-    inset 0 0 0 1px rgb(216 196 154 / 0.18),
+    inset 0 1px 0 rgb(255 240 246 / 0.28),
+    inset 0 -18px 28px rgb(255 120 160 / 0.08),
+    inset 0 0 0 1px rgb(216 196 154 / 0.28),
     0 24px 60px rgb(0 0 0 / 0.5);
   animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Liquid glass : pastilles et bulles translucides à reflet liquide */
+.liquid-glass {
+  background: linear-gradient(145deg, rgb(255 232 242 / 0.22), rgb(92 4 19 / 0.38) 55%, rgb(255 205 225 / 0.1));
+  backdrop-filter: blur(12px) saturate(1.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 245 250 / 0.4),
+    inset 0 -10px 18px rgb(255 140 180 / 0.12),
+    inset 0 0 0 1px rgb(245 220 235 / 0.22),
+    0 10px 30px rgb(0 0 0 / 0.35);
+}
+
+/* Image de démarrage en léger mouvement 3D (dérive lente, jamais saccadée) */
+.startup-motion {
+  animation: startupDrift 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes startupDrift {
+  from { transform: perspective(1100px) scale(1.09) translate(1.3%, 1%) rotateX(1deg) rotateY(-1.5deg); }
+  to { transform: perspective(1100px) scale(1.19) translate(-1.3%, -1.2%) rotateX(-1deg) rotateY(1.5deg); }
 }
 
 @media (min-width: 768px) {
@@ -201,21 +224,30 @@ button {
 
 .btn-glass {
   color: var(--color-ivory);
-  background: rgb(10 16 20 / 0.55);
-  backdrop-filter: blur(8px) saturate(1.25);
-  -webkit-backdrop-filter: blur(8px) saturate(1.25);
-  box-shadow: inset 0 1px 0 rgb(245 239 227 / 0.14), inset 0 0 0 1px rgb(216 196 154 / 0.22);
+  background: linear-gradient(145deg, rgb(255 232 242 / 0.2), rgb(74 3 13 / 0.52) 58%, rgb(255 205 225 / 0.08));
+  backdrop-filter: blur(12px) saturate(1.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 245 250 / 0.38),
+    inset 0 -8px 14px rgb(255 140 180 / 0.1),
+    inset 0 0 0 1px rgb(245 220 235 / 0.24),
+    0 8px 22px rgb(0 0 0 / 0.32);
 }
 
 .btn-round,
 .chip {
   color: var(--color-ivory);
-  background: rgb(8 14 18 / 0.78);
-  box-shadow: inset 0 0 0 1px rgb(216 196 154 / 0.28);
+  background: linear-gradient(145deg, rgb(255 232 242 / 0.16), rgb(52 2 9 / 0.72));
+  backdrop-filter: blur(10px) saturate(1.45);
+  -webkit-backdrop-filter: blur(10px) saturate(1.45);
+  box-shadow:
+    inset 0 1px 0 rgb(255 245 250 / 0.32),
+    inset 0 0 0 1px rgb(216 196 154 / 0.3),
+    0 8px 20px rgb(0 0 0 / 0.3);
 }
 
 .btn-glass { padding: 0.35rem 1.25rem; }
-.btn-round { width: 44px; flex: none; }
+.btn-round { width: 44px; flex: none; padding: 0.35rem 0; }
 .chip { padding: 0.3rem 1.05rem; }
 
 .btn-glass:hover {
@@ -359,6 +391,7 @@ button {
   display: flex;
   align-items: center;
   gap: 0.85rem;
+  min-width: 0;
   background: none;
   border: none;
   padding: 0;
@@ -373,17 +406,30 @@ button {
 
 .logo:hover .logo-mark { opacity: 0.85; }
 
-.logo-word { text-align: left; }
+.logo-word { min-width: 0; overflow: hidden; text-align: left; }
 
 .logo-word b {
   display: block;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 1.28rem;
+  font-size: clamp(1.02rem, 2vw, 1.26rem);
   line-height: 1.05;
-  letter-spacing: 0.34em;
-  margin-right: -0.34em;
+  letter-spacing: 0.26em;
+  margin-right: -0.26em;
   color: var(--color-ivory);
+  white-space: nowrap;
+}
+
+/* Le logo ne déborde jamais, du téléphone au grand écran */
+@media (max-width: 1023px) {
+  .logo { gap: 0.6rem; }
+  .logo-mark { width: 32px; height: 32px; }
+  .logo-word b { font-size: 1.02rem; letter-spacing: 0.2em; margin-right: -0.2em; }
+}
+@media (max-width: 639px) {
+  .logo { gap: 0.45rem; }
+  .logo-mark { width: 28px; height: 28px; }
+  .logo-word b { font-size: 0.88rem; letter-spacing: 0.14em; margin-right: -0.14em; }
 }
 
 /* ---------- Égaliseur (lecture + musique) ---------- */
@@ -415,12 +461,26 @@ button {
 /* ---------- Grand rideau de l'ouverture théâtrale ---------- */
 .curtain-panel {
   background:
-    radial-gradient(130% 80% at 50% 0%, rgb(255 232 178 / 0.13), transparent 55%),
-    radial-gradient(160% 60% at 50% 105%, rgb(0 0 0 / 0.32), transparent 60%),
+    radial-gradient(130% 80% at 50% 0%, rgb(255 214 228 / 0.16), transparent 55%),
+    radial-gradient(160% 60% at 50% 105%, rgb(0 0 0 / 0.38), transparent 60%),
     repeating-linear-gradient(
       90deg,
-      #04291d 0px, #0a5a3c 14px, #052f21 26px, #14684a 38px, #063d2a 52px, #0d6244 64px, #042a1e 78px
+      #190108 0px, #3f020c 14px, #5c0413 26px, #7d0a1d 38px, #4a030e 52px, #6d0717 64px, #200109 78px
     );
+}
+/* Scintillements de particules, comme les boules de lumière de l'image de référence */
+.curtain-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle, rgb(255 226 238 / 0.95) 1px, transparent 1.9px),
+    radial-gradient(circle, rgb(255 205 225 / 0.85) 1.5px, transparent 2.6px),
+    radial-gradient(circle, rgb(255 244 250 / 0.75) 0.8px, transparent 1.5px);
+  background-size: 88px 88px, 154px 154px, 56px 56px;
+  background-position: 12px 22px, 46px 74px, 28px 8px;
+  opacity: 0.4;
+  pointer-events: none;
 }
 .curtain-panel-left {
   transform-origin: left center;
@@ -445,8 +505,8 @@ button {
 
 .curtain-valance {
   background:
-    radial-gradient(120% 90% at 50% 0%, rgb(255 232 178 / 0.12), transparent 55%),
-    repeating-linear-gradient(90deg, #032117 0 16px, #084a32 26px, #04291d 42px, #0e5a3e 58px, #032117 74px);
+    radial-gradient(120% 90% at 50% 0%, rgb(255 214 228 / 0.14), transparent 55%),
+    repeating-linear-gradient(90deg, #140108 0 16px, #42030e 26px, #5c0413 42px, #75091b 58px, #140108 74px);
   border-bottom: 3px solid #c9a86a;
   box-shadow: 0 18px 34px rgb(0 0 0 / 0.45), inset 0 -14px 22px rgb(0 0 0 / 0.35);
 }
@@ -491,6 +551,24 @@ button {
 .santa-hit { display: none; }
 @media (pointer: fine) {
   .santa-hit { display: block; }
+}
+
+/* Liquid glass allégé sur mobile : le flou reste doux pour préserver les images par seconde */
+@media (max-width: 767px) {
+  .glass-window {
+    backdrop-filter: blur(8px) saturate(1.3);
+    -webkit-backdrop-filter: blur(8px) saturate(1.3);
+  }
+  .btn-glass,
+  .btn-round,
+  .liquid-glass {
+    backdrop-filter: blur(8px) saturate(1.35);
+    -webkit-backdrop-filter: blur(8px) saturate(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .startup-motion { animation: none; }
 }
 
 /* ---------- Chargement ---------- */

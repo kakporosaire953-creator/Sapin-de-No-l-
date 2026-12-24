@@ -133,6 +133,16 @@ export class AetherMusic {
     this.bus.connect(send).connect(conv).connect(this.master);
   }
 
+  /** Le planificateur tourne-t-il (même si le contexte attend encore un geste) ? */
+  get isPlaying() {
+    return this.playing;
+  }
+
+  /** Le contexte audio est-il encore suspendu par le navigateur ? */
+  get isSuspended() {
+    return this.ctx?.state === "suspended";
+  }
+
   /** À appeler depuis un geste utilisateur (clic sur « Lecture automatique »). */
   start() {
     this.ensure();

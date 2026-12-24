@@ -9,7 +9,7 @@ import { Fallback } from "./components/Fallback";
 import { SantaIcon } from "./components/SantaIcon";
 import { GrandReveal } from "./components/GrandReveal";
 import { AetherMusic } from "./three/music";
-import startupImage from "./assets/merry-christmas-startup.jfif";
+import sparkleImage from "./assets/sparkle-baubles.jfif";
 
 export default function App() {
   const [supported, setSupported] = useState(webglAvailable);
@@ -32,6 +32,8 @@ function Aether({ onLost }: { onLost: () => void }) {
   const [selected, setSelected] = useState<Family | null>(null);
   const [hovered, setHovered] = useState<Family | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [musicOn, setMusicOn] = useState(false);
+  const autoMusicTried = useRef(false);
   const [celestialPhase, setCelestialPhase] = useState<"pret" | "en cours" | "terminé">("pret");
   const [celestialMuted, setCelestialMuted] = useState(false);
   const [revealKey, setRevealKey] = useState(0);
@@ -103,6 +105,42 @@ function Aether({ onLost }: { onLost: () => void }) {
     document.documentElement.classList.toggle("is-loading", !ready);
   }, [ready]);
 
+  /* La musique démarre au premier défilement. Si le navigateur refuse un
+     AudioContext sans activation suffisante, le premier clic ou touche le
+     reprendra sans relancer le morceau depuis le début. */
+  useEffect(() => {
+    const departMusique = () => {
+      if (autoMusicTried.current) return;
+      autoMusicTried.current = true;
+      try {
+        (musicRef.current ??= new AetherMusic()).start();
+        setMusicOn(true);
+      } catch {
+        /* Le son reste optionnel : le récit continue en silence. */
+      }
+    };
+    const reprendreMusique = () => {
+      const musique = musicRef.current;
+      // Uniquement si le démarrage au défilement attend encore d'être entendu :
+      // après un arrêt volontaire, un clic ordinaire ne relance rien.
+      if (!autoMusicTried.current || !musique?.isPlaying || !musique.isSuspended) return;
+      try {
+        musique.start();
+        setMusicOn(true);
+      } catch {
+        /* idem : jamais bloquer le défilement pour un son refusé */
+      }
+    };
+    window.addEventListener("scroll", departMusique, { passive: true, once: true });
+    window.addEventListener("pointerdown", reprendreMusique, { passive: true });
+    window.addEventListener("keydown", reprendreMusique);
+    return () => {
+      window.removeEventListener("scroll", departMusique);
+      window.removeEventListener("pointerdown", reprendreMusique);
+      window.removeEventListener("keydown", reprendreMusique);
+    };
+  }, []);
+
   /* Défiler referme la fenêtre : le récit garde toujours la priorité */
   useEffect(() => {
     if (!selected) return;
@@ -134,6 +172,8 @@ function Aether({ onLost }: { onLost: () => void }) {
     }
     xp.current?.release();
     (musicRef.current ??= new AetherMusic()).start();
+    autoMusicTried.current = true;
+    setMusicOn(true);
     setPlaying(true);
     const atEnd = window.scrollY > document.documentElement.scrollHeight - window.innerHeight - 40;
     if (atEnd) window.scrollTo(0, 0);
@@ -141,6 +181,7 @@ function Aether({ onLost }: { onLost: () => void }) {
       tale.current?.play(() => {
         stopAuto.current = null;
         setPlaying(false);
+        setMusicOn(false);
         musicRef.current?.stop();
       }) ?? null;
   };
@@ -192,7 +233,7 @@ function Aether({ onLost }: { onLost: () => void }) {
       <GrandReveal key={revealKey} ready={ready} onDone={handleRevealDone} />
 
       <header
-        className={`pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-4 transition-opacity duration-700 md:px-10 md:py-7 ${ready ? "opacity-100" : "opacity-0"}`}
+        className={`pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-[max(1.25rem,env(safe-area-inset-left))] py-4 pt-[max(1rem,env(safe-area-inset-top))] transition-opacity duration-700 md:px-10 md:py-7 ${ready ? "opacity-100" : "opacity-0"}`}
       >
         <button
           type="button"
@@ -200,7 +241,7 @@ function Aether({ onLost }: { onLost: () => void }) {
           onClick={() => go(0)}
           tabIndex={chapter > 0 ? 0 : -1}
           aria-label="AETHER, revenir au début"
-          className={`logo group pointer-events-auto py-1 transition-opacity duration-500 ${chapter > 0 ? "opacity-100" : "opacity-0"}`}
+          className={`logo group pointer-events-auto min-w-0 max-w-[58vw] py-1 transition-opacity duration-500 sm:max-w-[46vw] ${chapter > 0 ? "opacity-100" : "opacity-0"}`}
         >
           <svg viewBox="0 0 44 44" className="logo-mark" aria-hidden fill="none">
             {/* Monogramme : le A d'AETHER coiffe le bonnet du Père Noël */}
@@ -219,22 +260,22 @@ function Aether({ onLost }: { onLost: () => void }) {
           type="button"
           data-ui
           onClick={toggleAuto}
-          className="btn-glass pointer-events-auto"
+          className="btn-glass btn-round pointer-events-auto"
           aria-pressed={playing}
-          title={playing ? "Arrêter la lecture et la musique" : "Le récit se déroule seul, sur Gloria in Excelsis Deo"}
+          aria-label={playing ? "Arrêter la lecture automatique" : "Lecture automatique"}
+          title={playing ? "Arrêter la lecture et la musique" : "Lecture automatique, sur Gloria in Excelsis Deo"}
         >
-          {playing ? (
+          {playing || musicOn ? (
             <span className="eq" aria-hidden>
               <i />
               <i />
               <i />
             </span>
           ) : (
-            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+            <svg viewBox="0 0 16 16" className="h-4 w-4 translate-x-[1px]" fill="currentColor" aria-hidden>
               <path d="M4 2.2v11.6L13.6 8z" />
             </svg>
           )}
-          {playing ? "Pause" : "Lecture automatique"}
         </button>
       </header>
 
@@ -246,24 +287,42 @@ function Aether({ onLost }: { onLost: () => void }) {
           data-ui
           onClick={wakeParadise}
           disabled={celestialPhase === "en cours"}
-          className="btn-gold pointer-events-auto disabled:cursor-wait disabled:opacity-70"
-          title="Les anges sonnent la fanfare, le jardin fleurit et le ciel s'illumine"
+          className="btn-gold btn-round pointer-events-auto disabled:cursor-wait disabled:opacity-70"
+          aria-label={
+            celestialPhase === "pret"
+              ? "Réveiller le paradis"
+              : celestialPhase === "en cours"
+                ? "Le paradis s'éveille"
+                : "Rejouer le réveil du paradis"
+          }
+          title={
+            celestialPhase === "pret"
+              ? "Réveiller le paradis"
+              : celestialPhase === "en cours"
+                ? "Le paradis s'éveille…"
+                : "Rejouer le paradis"
+          }
         >
-          {celestialPhase === "pret"
-            ? "Réveiller le paradis"
-            : celestialPhase === "en cours"
-              ? "Le paradis s'éveille…"
-              : "Rejouer le paradis"}
+          <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M2.5 10h6M8.5 6.8v6.4L17 16.5v-13L8.5 6.8z" fill="currentColor" stroke="none" opacity="0.92" />
+            <path d="M5.6 10v4.2M5.6 5.8V10" />
+            <path d="M17 3.5c1.2 1.4 1.2 11.6 0 13" opacity="0.75" />
+          </svg>
         </button>
         <button
           type="button"
           data-ui
           onClick={replayReveal}
-          className="btn-glass pointer-events-auto"
-          title="Rejouer l'ouverture théâtrale du Père Noël"
+          className="btn-glass btn-round pointer-events-auto"
+          aria-label="Revoir l'ouverture"
+          title="Revoir l'ouverture théâtrale du Père Noël"
         >
-          <span className="hidden sm:inline">Revoir l'ouverture</span>
-          <span className="sm:hidden">Ouverture</span>
+          <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M3 3.5h14" />
+            <path d="M4.5 3.5c-1 4.5 1 9 0 13.5M15.5 3.5c1 4.5-1 9 0 13.5" />
+            <path d="M4.5 17c1.8-2 3.7-2 5.5 0 1.8-2 3.7-2 5.5 0" />
+            <path d="M10 3.5v4" opacity="0.75" />
+          </svg>
         </button>
         <button
           type="button"
@@ -297,13 +356,13 @@ function Aether({ onLost }: { onLost: () => void }) {
             onMouseEnter={sayWelcome}
             aria-label="Saluer le Père Noël"
             title="Saluer le Père Noël"
-            className="santa-hit fixed bottom-0 left-0 z-20 h-[32svh] w-[15vw] min-w-32 max-w-52 cursor-pointer"
+            className="santa-hit fixed bottom-0 left-[13%] z-20 h-[34svh] w-[18%] min-w-28 max-w-60 cursor-pointer md:left-[17%] md:w-[15%]"
           />
           <div
             aria-live="polite"
-            className={`fixed bottom-[33svh] left-5 z-20 transition-all duration-500 ${showWelcome ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}
+            className={`fixed bottom-[34svh] left-[max(1.25rem,10vw)] z-20 max-w-[calc(100vw-2.5rem)] transition-all duration-500 md:left-[17%] ${showWelcome ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}
           >
-            <span className="inline-block rounded-full bg-night/85 px-4 py-2 text-[0.95rem] text-ivory shadow-lg ring-1 ring-gold/40 backdrop-blur-sm">
+            <span className="liquid-glass inline-block rounded-full px-4 py-2 text-[0.95rem] text-ivory">
               Bienvenue dans AETHER.
             </span>
           </div>
@@ -356,20 +415,28 @@ function Aether({ onLost }: { onLost: () => void }) {
 
       <div
         role="status"
-        className={`fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-night py-6 transition-opacity duration-1000 md:gap-6 ${ready ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        className={`fixed inset-0 z-40 overflow-hidden bg-night transition-opacity duration-1000 ${ready ? "pointer-events-none opacity-0" : "opacity-100"}`}
         aria-hidden={ready}
       >
         <img
-          src={startupImage}
+          src={sparkleImage}
           alt=""
-          className="h-[min(42svh,460px)] w-auto max-w-[86vw] rounded-[22px] object-contain shadow-[0_24px_70px_rgb(0_0_0/0.55)] ring-1 ring-gold/40 md:h-[min(52svh,520px)]"
+          className="startup-motion absolute inset-0 h-full w-full object-cover"
         />
-        <span className="font-display text-[clamp(1.7rem,5vw,2.8rem)] leading-none text-ivory">AETHER</span>
-        <span aria-hidden className="santa-load">
-          <SantaIcon className="h-11 w-11" />
-        </span>
-        <span className="load-pct">{Math.round(load.p * 100)}%</span>
-        <span className="text-[1rem] text-ivory/75">{load.label}</span>
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-gradient-to-b from-[#2a0207]/72 via-[#4a030d]/30 to-[#160104]/88"
+        />
+        <div className="relative z-10 flex h-full flex-col items-center justify-center gap-5 px-6 py-8">
+          <span className="gold-text font-script text-[clamp(3.6rem,13vw,7.5rem)] leading-none">Aether</span>
+          <span aria-hidden className="santa-load">
+            <SantaIcon className="h-11 w-11" />
+          </span>
+          <span className="liquid-glass inline-flex items-center gap-3 rounded-full px-5 py-2.5">
+            <span className="load-pct text-[1.35rem]">{Math.round(load.p * 100)}%</span>
+            <span className="text-[1rem] text-ivory/85">{load.label}</span>
+          </span>
+        </div>
       </div>
     </>
   );
