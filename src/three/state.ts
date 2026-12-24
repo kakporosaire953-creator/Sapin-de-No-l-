@@ -52,6 +52,23 @@ export const story = {
 
 export type Story = typeof story;
 
+/** Les quatre saisons de la magie : une seule scène, quatre atmosphères en fondu. */
+export type RealmId = "nuit" | "jardin" | "ciel" | "merveilles";
+
+export interface RealmWeights {
+  nuit: number;
+  jardin: number;
+  ciel: number;
+  merveilles: number;
+}
+
+export const REALM_PRESETS: Record<RealmId, RealmWeights> = {
+  nuit: { nuit: 1, jardin: 0, ciel: 0, merveilles: 0 },
+  jardin: { nuit: 0, jardin: 1, ciel: 0, merveilles: 0 },
+  ciel: { nuit: 0, jardin: 0, ciel: 1, merveilles: 0 },
+  merveilles: { nuit: 0, jardin: 0, ciel: 0, merveilles: 1 },
+};
+
 /** Hauteurs structurantes de la scène (unités monde). */
 export const DIM = {
   baseTop: 0.92,
