@@ -83,7 +83,7 @@ export function GrandReveal({ ready, onDone, onOpeningSound }: Props) {
     tl.fromTo([titleRef.current, skipRef.current], { opacity: 0 }, { opacity: 1, duration: 0.8 * k }, 0.9 * k);
     const auto = window.setTimeout(() => {
       if (phaseRef.current === "waiting") openRef.current(true);
-    }, 2300 * k);
+    }, 1500 * k);
     return () => {
       tl.kill();
       window.clearTimeout(auto);

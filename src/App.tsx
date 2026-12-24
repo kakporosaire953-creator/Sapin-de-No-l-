@@ -702,7 +702,7 @@ function Aether({
 
       <div
         role="status"
-        className={`fixed inset-0 z-40 overflow-hidden bg-night transition-opacity duration-1000 ${ready ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        className={`fixed inset-0 z-40 overflow-hidden bg-night transition-opacity duration-500 ${ready ? "pointer-events-none opacity-0" : "opacity-100"}`}
         aria-hidden={ready}
       >
         <img
