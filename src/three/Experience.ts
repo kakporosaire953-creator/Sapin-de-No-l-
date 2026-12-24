@@ -165,9 +165,12 @@ export class Experience {
       document.fonts.load('40px "Zen Antique"', "Noël"),
     ]).catch(() => undefined);
     const atlas = createAtlas();
+    await step(0.1, "Préparation des textures");
     const manga = createMangaTexture();
+    await step(0.14, "Préparation des textures");
     const covers = createCoversTexture();
     const code = createCodeTexture();
+    await step(0.18, "Préparation des textures");
     this.envTarget = createEnvironmentMap(this.renderer);
     this.scene.environment = this.envTarget.texture;
 
@@ -202,14 +205,9 @@ export class Experience {
     this.scene.add(this.santa.group);
     this.sleigh = createSleigh(q, this.reduced);
     this.scene.add(this.sleigh.group);
-    // Le Secret Garden vit dans le même Canvas : seconde scène, même renderer.
-    // Sa création est isolée : un échec éventuel ne doit jamais empêcher
-    // la scène principale (sapin, traîneau) de fonctionner.
-    try {
-      this.garden = createGarden(q, this.reduced);
-    } catch {
-      this.garden = null;
-    }
+    // Le Secret Garden est créé à la demande, lors de sa première ouverture
+    // (ensureGarden) : son coût ne ralentit pas le chargement du site pour
+    // les visiteurs qui n'y entrent jamais.
 
     this.setupPost();
     this.resize();
@@ -217,7 +215,6 @@ export class Experience {
     // Compilation anticipée : aucun à-coup lors de la première apparition d'un matériau
     try {
       await this.renderer.compileAsync(this.scene, this.camera);
-      if (this.garden) await this.renderer.compileAsync(this.garden.scene, this.garden.camera);
     } catch {
       /* la compilation se fera à la volée */
     }
@@ -489,16 +486,30 @@ export class Experience {
     if (this.dofPass) this.dofPass.enabled = false;
   }
 
-  enterGarden() {
-    if (!this.garden) {
-      this.pendingGarden = true;
-      return;
+  /** Crée le jardin à la première demande seulement. Sa création est
+      isolée : un échec éventuel n'empêche jamais la scène principale
+      (sapin, traîneau) de fonctionner. */
+  private ensureGarden(): boolean {
+    if (this.garden) return true;
+    try {
+      this.garden = createGarden(this.quality, this.reduced);
+      this.garden.setAspect(this.w / this.h);
+      // Compilation des shaders du jardin en arrière-plan, dès l'ouverture
+      void this.renderer.compileAsync(this.garden.scene, this.garden.camera).catch(() => undefined);
+      return true;
+    } catch {
+      this.garden = null;
+      return false;
     }
+  }
+
+  enterGarden() {
+    if (!this.ensureGarden()) return;
     if (this.gardenMode) return;
     if (this.selected) this.release();
     this.setGardenScene(true);
     try {
-      this.garden.enter();
+      this.garden?.enter();
     } catch {
       this.failGarden();
     }
