@@ -140,9 +140,9 @@ export class AetherMusic {
     this.bus = ctx.createGain();
     this.bus.gain.value = 0.9;
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18;
+    comp.threshold.value = -20;
     comp.knee.value = 18;
-    comp.ratio.value = 2.5;
+    comp.ratio.value = 3.5;
     comp.attack.value = 0.01;
     comp.release.value = 0.25;
     this.master = ctx.createGain();
@@ -199,7 +199,7 @@ export class AetherMusic {
     const t = ctx.currentTime;
     g.cancelScheduledValues(t);
     g.setValueAtTime(Math.max(g.value, 0.0001), t);
-    g.linearRampToValueAtTime(0.62, t + 1.6);
+    g.linearRampToValueAtTime(1.05, t + 1.6);
     this.timer = window.setInterval(() => this.schedule(), 25);
     this.schedule();
   }
@@ -268,15 +268,15 @@ export class AetherMusic {
     // Bus de cérémonie : enveloppe propre, le fond ambiant s'efface dessous
     const cg = ctx.createGain();
     cg.gain.setValueAtTime(0.0001, startT);
-    cg.gain.exponentialRampToValueAtTime(0.9, startT + 0.08);
-    cg.gain.setValueAtTime(0.9, startT + 5.4);
+    cg.gain.exponentialRampToValueAtTime(1.35, startT + 0.08);
+    cg.gain.setValueAtTime(1.35, startT + 5.4);
     cg.gain.exponentialRampToValueAtTime(0.0001, startT + 6.6);
     cg.connect(this.bus);
     if (this.playing) {
       const bg = this.bus.gain;
       bg.cancelScheduledValues(startT);
       bg.setValueAtTime(bg.value, startT);
-      bg.linearRampToValueAtTime(0.45, startT + 0.25);
+      bg.linearRampToValueAtTime(0.6, startT + 0.25);
       bg.linearRampToValueAtTime(0.9, startT + 5.2);
     }
 

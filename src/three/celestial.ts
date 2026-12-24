@@ -78,11 +78,12 @@ class CelestialAudio {
   private noiseBuf: AudioBuffer | null = null;
   private muted = false;
   private lastPop = 0;
+  private unlockHandler: (() => void) | null = null;
 
   setMuted(m: boolean) {
     this.muted = m;
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(m ? 0 : 0.55, this.ctx.currentTime, 0.1);
+      this.master.gain.setTargetAtTime(m ? 0 : 1.0, this.ctx.currentTime, 0.1);
     }
   }
 
@@ -93,13 +94,27 @@ class CelestialAudio {
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctor();
     this.ctx = ctx;
+    // Fanfare lancée automatiquement (après le rideau) sans geste encore
+    // donné : le navigateur garde le contexte en pause. Le premier clic,
+    // toucher ou touche le débloque — les notes programmées démarrent alors.
+    if (ctx.state === "suspended") {
+      const unlock = () => {
+        this.detachUnlock();
+        void ctx.resume().catch(() => undefined);
+      };
+      this.unlockHandler = unlock;
+      const opts: AddEventListenerOptions = { passive: true, once: true };
+      window.addEventListener("pointerdown", unlock, opts);
+      window.addEventListener("touchstart", unlock, opts);
+      window.addEventListener("keydown", unlock, opts);
+    }
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -20;
-    comp.ratio.value = 3;
+    comp.threshold.value = -22;
+    comp.ratio.value = 4;
     comp.attack.value = 0.01;
     comp.release.value = 0.3;
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.55;
+    this.master.gain.value = this.muted ? 0 : 1.0;
     comp.connect(this.master).connect(ctx.destination);
     this.wet = ctx.createGain();
     this.wet.gain.value = 0.5;
@@ -153,14 +168,14 @@ class CelestialAudio {
     this.ensure();
     void this.ctx!.resume();
     const seq: [number, number, number, number][] = [
-      [392.0, 0, 1.1, 0.16], // premier appel
-      [523.25, 1.6, 1.1, 0.16], // deuxième appel
-      [659.25, 3.2, 1.2, 0.17], // les anges inférieurs
-      [783.99, 4.8, 1.4, 0.18],
+      [392.0, 0, 1.1, 0.26], // premier appel
+      [523.25, 1.6, 1.1, 0.26], // deuxième appel
+      [659.25, 3.2, 1.2, 0.28], // les anges inférieurs
+      [783.99, 4.8, 1.4, 0.3],
     ];
     for (const [f, at, d, p] of seq) this.note(f, at, d, p);
     // Accord final : les quatre trompettes ensemble
-    for (const f of [392.0, 523.25, 659.25, 783.99, 1046.5]) this.note(f, 6.6, 3.2, 0.11);
+    for (const f of [392.0, 523.25, 659.25, 783.99, 1046.5]) this.note(f, 6.6, 3.2, 0.19);
   }
 
   /** Petit crépitement lorsqu'un feu d'artifice éclate (si l'audio est déjà ouvert). */
@@ -178,14 +193,23 @@ class CelestialAudio {
     bp.Q.value = 0.8;
     const g = ctx.createGain();
     const t = ctx.currentTime;
-    g.gain.setValueAtTime(0.12, t);
+    g.gain.setValueAtTime(0.22, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
     src.connect(bp).connect(g).connect(this.master);
     src.start(t);
     src.stop(t + 0.35);
   }
 
+  private detachUnlock() {
+    if (!this.unlockHandler) return;
+    window.removeEventListener("pointerdown", this.unlockHandler);
+    window.removeEventListener("touchstart", this.unlockHandler);
+    window.removeEventListener("keydown", this.unlockHandler);
+    this.unlockHandler = null;
+  }
+
   dispose() {
+    this.detachUnlock();
     const c = this.ctx;
     this.ctx = null;
     if (c) void c.close();
