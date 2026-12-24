@@ -14,6 +14,7 @@ import { U } from "./builder";
 import { createCelestial, type CelestialHandle } from "./celestial";
 import { createSanta3D, type SantaHandle } from "./santa";
 import { createSleigh, type SleighHandle } from "./sleigh";
+import { createGarden, type GardenClick, type GardenHandle, type GardenPhase } from "./garden";
 import { createEnvironment, createEnvironmentMap, E } from "./environment";
 import { createFoliage } from "./foliage";
 import { createGarlands, G } from "./garlands";
@@ -35,6 +36,7 @@ export interface Hooks {
   onHover?: (o: Ornament | null) => void;
   onSelect?: (o: Ornament | null) => void;
   onLost?: () => void;
+  onGardenEvent?: (e: GardenClick) => void;
 }
 
 interface Pose {
@@ -71,6 +73,12 @@ export class Experience {
   private celestial!: CelestialHandle;
   private santa!: SantaHandle;
   private sleigh!: SleighHandle;
+  private garden: GardenHandle | null = null;
+  private gardenComposer: EffectComposer | null = null;
+  private gardenMode = false;
+  private pendingGarden = false;
+  private dayWeight = { v: 0 };
+  private fogDay = new THREE.Color(0x8a7a63);
   private realmWeights: RealmWeights = { nuit: 1, jardin: 0, ciel: 0, merveilles: 0 };
   private sleighProgress = 0;
   private giftFocused = false;
@@ -193,6 +201,14 @@ export class Experience {
     this.scene.add(this.santa.group);
     this.sleigh = createSleigh(q, this.reduced);
     this.scene.add(this.sleigh.group);
+    // Le Secret Garden vit dans le même Canvas : seconde scène, même renderer.
+    // Sa création est isolée : un échec éventuel ne doit jamais empêcher
+    // la scène principale (sapin, traîneau, cadeau) de fonctionner.
+    try {
+      this.garden = createGarden(q, this.reduced);
+    } catch {
+      this.garden = null;
+    }
 
     this.setupPost();
     this.resize();
@@ -200,8 +216,13 @@ export class Experience {
     // Compilation anticipée : aucun à-coup lors de la première apparition d'un matériau
     try {
       await this.renderer.compileAsync(this.scene, this.camera);
+      if (this.garden) await this.renderer.compileAsync(this.garden.scene, this.garden.camera);
     } catch {
       /* la compilation se fera à la volée */
+    }
+    if (this.pendingGarden) {
+      this.pendingGarden = false;
+      this.enterGarden();
     }
     this.tick(0, 16);
     progress(1, "Prêt");
@@ -245,6 +266,8 @@ export class Experience {
     this.composer.setSize(this.w, this.h, false);
     this.camera.aspect = this.w / this.h;
     this.camera.updateProjectionMatrix();
+    this.gardenComposer?.setSize(this.w, this.h, false);
+    this.garden?.setAspect(this.w / this.h);
   };
 
   start() {
@@ -282,6 +305,10 @@ export class Experience {
   }
 
   dragBy(dx: number) {
+    if (this.gardenMode) {
+      this.garden?.drag(dx);
+      return;
+    }
     if (!this.interactive || this.selected) return;
     const d = (dx / this.w) * 3.2;
     this.yaw += d;
@@ -328,6 +355,16 @@ export class Experience {
   }
 
   click() {
+    if (this.gardenMode) {
+      let ev: GardenClick | null = null;
+      try {
+        ev = this.garden?.handleClick(this.pointer.x, this.pointer.y) ?? null;
+      } catch {
+        this.failGarden();
+      }
+      if (ev) this.hooks.onGardenEvent?.(ev);
+      return null;
+    }
     this.pickDirty = false;
     const o = this.pick();
     if (o) this.select(o);
@@ -414,6 +451,96 @@ export class Experience {
     });
     if (ok) this.lastSleighAt = performance.now();
     return ok;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Le Secret Garden : bascule de scène dans le même Canvas            */
+  /* ------------------------------------------------------------------ */
+  private setGardenScene(on: boolean) {
+    if (!this.garden) return;
+    this.gardenMode = on;
+    if (on && !this.gardenComposer) {
+      const gc = new EffectComposer(this.renderer, {
+        frameBufferType: THREE.HalfFloatType,
+        multisampling: this.quality.msaa,
+        stencilBuffer: false,
+      });
+      gc.addPass(new RenderPass(this.garden.scene, this.garden.camera));
+      gc.addPass(new EffectPass(
+        this.garden.camera,
+        new BloomEffect({
+          mipmapBlur: true,
+          luminanceThreshold: 1.0,
+          luminanceSmoothing: 0.3,
+          intensity: 0.75,
+          radius: 0.72,
+          levels: this.quality.tier === "legere" ? 5 : 6,
+        }),
+        new VignetteEffect({ offset: 0.24, darkness: 0.62 }),
+        new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
+      ));
+      gc.setSize(this.w, this.h, false);
+      this.gardenComposer = gc;
+    }
+    if (!on && this.gardenComposer) {
+      this.gardenComposer.dispose();
+      this.gardenComposer = null;
+    }
+    if (this.dofPass) this.dofPass.enabled = false;
+  }
+
+  enterGarden() {
+    if (!this.garden) {
+      this.pendingGarden = true;
+      return;
+    }
+    if (this.gardenMode) return;
+    if (this.selected || this.giftFocused) this.release();
+    this.setGardenScene(true);
+    try {
+      this.garden.enter();
+    } catch {
+      this.failGarden();
+    }
+  }
+
+  gardenPhase(phase: GardenPhase) {
+    this.garden?.setPhase(phase);
+  }
+
+  gardenReplay() {
+    this.garden?.replay();
+  }
+
+  exitGarden() {
+    this.pendingGarden = false;
+    if (!this.garden) return;
+    try {
+      this.garden.exit();
+    } catch {
+      this.failGarden();
+      return;
+    }
+    this.setGardenScene(false);
+  }
+
+  /** Repli sûr : abandon du jardin, retour immédiat à la scène principale. */
+  private failGarden() {
+    this.gardenMode = false;
+    this.pendingGarden = false;
+    if (this.gardenComposer) {
+      try {
+        this.gardenComposer.dispose();
+      } catch {
+        /* déjà libéré */
+      }
+      this.gardenComposer = null;
+    }
+  }
+
+  /** Jour doré / nuit d'AETHER : fondu d'atmosphère, la scène reste la même. */
+  setDay(on: boolean) {
+    gsap.to(this.dayWeight, { v: on ? 1 : 0, duration: this.reduced ? 0.01 : 1.6, ease: "sine.inOut", overwrite: true });
   }
 
   /** Rapprochement cinématographique vers le coffret du visiteur. */
@@ -538,14 +665,18 @@ export class Experience {
   private tick = (_t: number, deltaMs: number) => {
     const dt = Math.min(deltaMs, 60) / 1000;
     this.update(dt);
-    this.composer.render(dt);
+    if (this.gardenMode && this.gardenComposer) this.gardenComposer.render(dt);
+    else if (this.gardenMode && this.garden) this.renderer.render(this.garden.scene, this.garden.camera);
+    else this.composer.render(dt);
     this.adapt(deltaMs);
   };
 
   /** Rendu piloté manuellement (tests). */
   renderOnce(dt = 0.016) {
     this.update(dt);
-    this.composer.render(dt);
+    if (this.gardenMode && this.gardenComposer) this.gardenComposer.render(dt);
+    else if (this.gardenMode && this.garden) this.renderer.render(this.garden.scene, this.garden.camera);
+    else this.composer.render(dt);
   }
 
   private update(dt: number) {
@@ -554,6 +685,15 @@ export class Experience {
     const s = story;
     const t = this.time;
     const rw = this.realmWeights;
+    const dw = this.dayWeight.v;
+    if (this.gardenMode && this.garden) {
+      try {
+        this.garden.update(dt);
+      } catch {
+        this.failGarden();
+      }
+      return;
+    }
 
     // Uniforms partagés
     U.uTime.value = t;
@@ -575,9 +715,9 @@ export class Experience {
     H.uHolo.value = s.holo;
     H.uFrag.value = s.fragments;
     H.uSpeed.value = this.reduced ? 0 : s.speed;
-    E.uSky.value = s.sky * (rw.nuit + rw.jardin * 0.55 + rw.ciel * 1.55 + rw.merveilles * 1.15);
+    E.uSky.value = s.sky * (rw.nuit + rw.jardin * 0.55 + rw.ciel * 1.55 + rw.merveilles * 1.15 + dw * 1.6);
     E.uAmb.value = s.ambient;
-    this.uSnow.value = (0.25 + 0.75 * s.ambient) * (rw.nuit + rw.jardin * 0.12 + rw.ciel * 0.4 + rw.merveilles * 0.8);
+    this.uSnow.value = (0.25 + 0.75 * s.ambient) * (rw.nuit + rw.jardin * 0.12 + rw.ciel * 0.4 + rw.merveilles * 0.8) * (1 - dw * 0.8);
 
     // Rotation de l'arbre par le visiteur ; elle s'efface avant la dispersion
     if (!this.dragging && !this.selected) {
@@ -620,9 +760,13 @@ export class Experience {
     L.fill.intensity *= rw.nuit + rw.jardin * 1.7 + rw.ciel * 1.35 + rw.merveilles;
     L.rimBlue.intensity *= 1 + rw.ciel * 0.9;
     L.base.intensity *= 1 + rw.merveilles * 0.6 + rw.jardin * 0.3;
+    L.key.intensity *= 1 + dw * 0.9;
+    L.fill.intensity *= 1 + dw * 1.3;
+    L.rimBlue.intensity *= 1 - dw * 0.45;
     const fog = this.scene.fog as THREE.FogExp2;
     fog.density = 0.0085 * (rw.nuit + rw.jardin * 0.62 + rw.ciel * 1.05 + rw.merveilles * 0.8);
-    fog.color.set(0x04070c).lerp(this.fogJardin, rw.jardin).lerp(this.fogCiel, rw.ciel).lerp(this.fogMerveilles, rw.merveilles);
+    fog.color.set(0x04070c).lerp(this.fogJardin, rw.jardin).lerp(this.fogCiel, rw.ciel).lerp(this.fogMerveilles, rw.merveilles).lerp(this.fogDay, dw);
+    fog.density *= 1 - dw * 0.45;
     L.base.intensity = 5 * s.lights + 3 * s.seed * smooth(3 - s.seedY, 0, 2);
     // Lumières intégrées au feuillage, faisceau de l'étoile et onde du socle
     L.inner.forEach((l, i) => (l.intensity = s.lights * (1.7 + 0.5 * Math.sin(t * 1.3 + i * 2.1))));
@@ -637,7 +781,7 @@ export class Experience {
       core.light.intensity = s.core * (2.6 + Math.sin(t * 2.2) * 0.8);
       (core.glow.material as THREE.SpriteMaterial).opacity = s.core * 0.7;
     }
-    this.scene.environmentIntensity = (0.12 + 0.88 * s.ambient) * (rw.nuit * 0.92 + rw.jardin * 1.15 + rw.ciel * 1.3 + rw.merveilles * 1.05);
+    this.scene.environmentIntensity = (0.12 + 0.88 * s.ambient) * (rw.nuit * 0.92 + rw.jardin * 1.15 + rw.ciel * 1.3 + rw.merveilles * 1.05) * (1 + dw * 0.45);
     // L'éclairage accompagne la caméra : l'arbre est aussi beau de dos que de face
     this.rig += wrap(camAz - this.rig) * (1 - Math.exp(-dt * 3));
     const place = (l: THREE.Object3D, a: number, r: number, y: number) => l.position.set(Math.cos(this.rig + a) * r, y, Math.sin(this.rig + a) * r);
@@ -773,6 +917,7 @@ export class Experience {
     this.resetCelestial();
     this.celestial?.dispose();
     this.sleigh?.dispose();
+    this.garden?.dispose();
     gsap.killTweensOf([this.focus, this.fp, this.fp.look]);
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.scene.traverse((o) => {
@@ -788,6 +933,7 @@ export class Experience {
       if ("dispose" in o && typeof o.dispose === "function") o.dispose();
     });
     this.envTarget?.dispose();
+    this.gardenComposer?.dispose();
     this.composer?.dispose();
     this.renderer.dispose();
   }

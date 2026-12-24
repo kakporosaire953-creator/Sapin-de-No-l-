@@ -3,7 +3,7 @@ import { rng } from "../three/tree";
 import { FAMILIES } from "../story/content";
 
 /** Sans WebGL : un sapin dessiné aiguille par aiguille sur un canvas 2D, et le récit en lecture simple. */
-export function Fallback({ onGift }: { onGift?: () => void }) {
+export function Fallback({ onGift, onGarden }: { onGift?: () => void; onGarden?: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -120,6 +120,13 @@ export function Fallback({ onGift }: { onGift?: () => void }) {
         <button type="button" onClick={onGift} className="btn-gold mt-4">
           Mon cadeau
         </button>
+        {onGarden && (
+          <div className="mt-8">
+            <button type="button" onClick={onGarden} className="btn-glass">
+              Une dernière surprise…
+            </button>
+          </div>
+        )}
       </div>
     </main>
   );

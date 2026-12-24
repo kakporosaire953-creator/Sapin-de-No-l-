@@ -25,6 +25,8 @@ interface Props {
   onRelease3D?: () => void;
   /** Ferme l'interface sans rappeler la caméra (ouverture regardée dans la scène). */
   onCloseKeepCamera?: () => void;
+  /** Accès secret au jardin, révélé après l'ouverture du cadeau universel. */
+  onSecret?: () => void;
 }
 
 const STORAGE_KEY = "aether.mon-cadeau.v1";
@@ -368,12 +370,14 @@ async function fontsReady() {
   }
 }
 
-export function GiftCard({ open, onClose, onOpen3D, onRelease3D, onCloseKeepCamera }: Props) {
+export function GiftCard({ open, onClose, onOpen3D, onRelease3D, onCloseKeepCamera, onSecret }: Props) {
   const [data, setData] = useState<GiftData>(loadGift);
   const [opening, setOpening] = useState(false);
   const [status, setStatus] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const timerRef = useRef<number | null>(null);
+  const secretTimer = useRef<number | null>(null);
+  const [secretStage, setSecretStage] = useState(0);
 
   const save = (next: GiftData) => {
     setData(next);
@@ -406,6 +410,8 @@ export function GiftCard({ open, onClose, onOpen3D, onRelease3D, onCloseKeepCame
   }, [open]);
 
   const close = () => {
+    if (secretTimer.current) window.clearTimeout(secretTimer.current);
+    setSecretStage(0);
     if (timerRef.current) window.clearTimeout(timerRef.current);
     setOpening(false);
     onRelease3D?.();
@@ -436,6 +442,15 @@ export function GiftCard({ open, onClose, onOpen3D, onRelease3D, onCloseKeepCame
       const g = canvas.getContext("2d");
       if (g) drawGiftCard(g, canvas.width, canvas.height, data);
     }
+  };
+
+  const openSecret = () => {
+    if (secretStage !== 0 || !onSecret) return;
+    setSecretStage(1);
+    secretTimer.current = window.setTimeout(() => {
+      setSecretStage(0);
+      onSecret();
+    }, 1250);
   };
 
   const canvasBlob = () =>
@@ -625,6 +640,33 @@ export function GiftCard({ open, onClose, onOpen3D, onRelease3D, onCloseKeepCame
           <p aria-live="polite" className="mt-3 min-h-[1.4em] text-sm text-gold/90">
             {status}
           </p>
+          {revealed && onSecret && (
+            <div className="mt-7 flex flex-col items-center">
+              <button
+                type="button"
+                data-ui
+                onClick={openSecret}
+                aria-label="Une dernière surprise t'attend"
+                className="group relative h-28 w-full max-w-sm overflow-hidden rounded-2xl shadow-[0_18px_44px_rgb(0_0_0/0.5)] ring-1 ring-gold/70 transition-transform duration-300 hover:scale-[1.02]"
+                style={{ background: "linear-gradient(150deg,#70172a,#420b1a 75%)" }}
+              >
+                <span aria-hidden className="absolute inset-x-0 top-0 h-[52%] bg-[#8e1f38]/85 [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+                <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-gold/70" />
+                {secretStage === 1 &&
+                  [18, 32, 46, 58, 68, 78].map((left, i) => (
+                    <span key={i} aria-hidden className="secret-spark" style={{ left: `${left}%`, top: "46%", animationDelay: `${i * 0.09}s` }} />
+                  ))}
+                <span
+                  aria-hidden
+                  className={`secret-seal absolute top-[42%] left-1/2 flex h-11 w-11 items-center justify-center rounded-full font-script text-[1.35rem] text-[#f3d894] ring-2 ring-[#d8b77a] ${secretStage === 1 ? "secret-seal-broken" : ""}`}
+                  style={{ background: "radial-gradient(circle at 35% 30%, #c2183f, #70172a 72%)" }}
+                >
+                  A
+                </span>
+              </button>
+              <p className="mt-3 font-script text-3xl text-[#f3d894]">Une dernière surprise t'attend…</p>
+            </div>
+          )}
           <p className="mt-1 text-xs text-ivory/55">
             Ton cadeau est gardé dans ce navigateur : rouvre-le et retélécharge-le quand tu veux. Rien n'est envoyé sur un serveur.
           </p>
